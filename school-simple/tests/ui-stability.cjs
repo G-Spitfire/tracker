@@ -55,7 +55,7 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
      await page.screenshot({path:path.join(screenshotDir,width+'-'+theme+'-'+tab+'.png'),fullPage:true,animations:'disabled'});
     }
    }
-   await page.evaluate(()=>{state.child=0;state.quarter=currentQuarter();state.gradesView='grades';state.testsOnly=false;state.twosOnly=false;kids[0].subjects=[{name:'Test',grades:[{value:2,test:true,date:iso(TODAY)},{value:2,test:false,date:iso(TODAY)},{value:5,test:true,date:iso(TODAY)}]}];setTab('grades');render();});
+   await page.evaluate(()=>{state.child=0;state.quarter=currentQuarter();state.gradesView='grades';state.testsOnly=false;state.homeworkOnly=false;state.twosOnly=false;kids[0].subjects=[{name:'Test',grades:[{value:2,test:true,date:iso(TODAY)},{value:2,test:false,homework:true,date:iso(TODAY)},{value:5,test:true,date:iso(TODAY)}]}];setTab('grades');render();});
    const count=()=>page.locator('.subject .mark').count();
    check(width+' all marks',await count()===3);
    await page.locator('#tests-toggle').check();
@@ -64,14 +64,20 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
    check(width+' combined filters',await count()===1);
    await page.locator('#tests-toggle').uncheck();
    check(width+' twos filter',await count()===2);
+   await page.locator('#homework-toggle').check();
+   check(width+' homework and twos filter',await count()===1);
+   await page.locator('#twos-toggle').uncheck();
+   check(width+' homework filter',await count()===1);
+   await page.locator('#homework-toggle').uncheck();
+   await page.locator('#twos-toggle').check();
    check(width+' unchanged average',(await page.locator('.subject-average').innerText())==='3,00');
-   const compact=await page.evaluate(()=>{const a=document.querySelector('#tests-toggle').getBoundingClientRect(),b=document.querySelector('#twos-toggle').getBoundingClientRect();const h=document.querySelector('#header-filters').getBoundingClientRect(),q=document.querySelector('#profile').getBoundingClientRect(),t=document.querySelector('.head-title').getBoundingClientRect();const icon=document.querySelector('#profile svg'),f=document.querySelector('#header-filters');return icon.getBoundingClientRect().width===28&&q.width===44&&!document.querySelector('#header-quarter')&&getComputedStyle(f).transform==='matrix(1, 0, 0, 1, 0, 3)'&&getComputedStyle(document.querySelector('#profile'),'::before').backgroundColor==='rgba(0, 0, 0, 0)'&&Math.abs(a.y-b.y)<=1&&a.right<=b.left&&a.width===16&&b.width===16&&t.right<=h.left&&h.right<=q.left});
+   const compact=await page.evaluate(()=>{const a=document.querySelector('#tests-toggle').getBoundingClientRect(),b=document.querySelector('#twos-toggle').getBoundingClientRect();const dz=document.querySelector('#homework-toggle').getBoundingClientRect();const h=document.querySelector('#header-filters').getBoundingClientRect(),q=document.querySelector('#profile').getBoundingClientRect(),t=document.querySelector('.head-title').getBoundingClientRect();const icon=document.querySelector('#profile svg'),f=document.querySelector('#header-filters');return icon.getBoundingClientRect().width===28&&q.width===44&&!document.querySelector('#header-quarter')&&getComputedStyle(f).transform==='matrix(1, 0, 0, 1, 0, 3)'&&getComputedStyle(document.querySelector('#profile'),'::before').backgroundColor==='rgba(0, 0, 0, 0)'&&Math.abs(a.y-b.y)<=1&&a.right<=dz.left&&dz.right<=b.left&&Math.abs(a.y-dz.y)<=1&&a.width===16&&b.width===16&&t.right<=h.left&&h.right<=q.left});
    check(width+' compact filters',compact);
    const accentMatch=await page.evaluate(()=>{const probe=document.createElement('span');probe.style.backgroundColor='var(--accent-fill)';document.body.append(probe);const expected=getComputedStyle(probe).backgroundColor;probe.remove();return getComputedStyle(document.querySelector('#twos-toggle')).backgroundColor===expected});
    check(width+' checked filter uses selected accent',accentMatch);
    const weekly=await page.evaluate(()=>{const q=quarterRange(state.quarter);const end=new Date(q.start+'T12:00:00');end.setDate(end.getDate()+14);const old=new Date(end);old.setDate(old.getDate()-10);const low=new Date(end);low.setDate(low.getDate()-8);const original=TODAY.getTime();try{TODAY.setTime(end.getTime());kids[0].subjects=[{name:'Test',grades:[{value:5,date:iso(old)},{value:2,date:iso(low)},{value:5,date:iso(end)}]}];state.chart='line';const html=home();return html.includes('<span style="color:var(--grade-5)">↑</span> +0,50')&&html.includes('class="home-line-area"')&&!html.includes('stroke-dasharray="5 5"');}finally{TODAY.setTime(original)}});
    check(width+' weekly KPI and solid chart with area fill',weekly);
-   const comparisons=await page.evaluate(()=>{const d=n=>{const t=new Date(TODAY);t.setDate(t.getDate()+n);return iso(t)};const g=(value,n)=>({value,date:d(n)});const a={grades:[g(2,-14),g(3,-13),g(5,-6),g(5,0),g(2,1)]},b={grades:[g(5,-7),g(4,0)]},c={grades:[g(2,0)]};const r=weeklyDynamics([a,b,c]);return r.delta===-0.25&&r.previous===3.75&&Math.abs(r.current-3.5)<1e-9&&weeklyDynamics([c])===null&&weeklyDynamics([a]).delta===1.25;});
+   const comparisons=await page.evaluate(()=>{const d=n=>{const t=new Date(TODAY);t.setDate(t.getDate()+n);return iso(t)};const g=(value,n)=>({value,date:d(n)});const a={grades:[g(2,-14),g(3,-13),g(5,-6),g(5,0),g(2,1)]},b={grades:[g(5,-7),g(4,0)]},c={grades:[g(2,0)]};const r=weeklyDynamics([a,b,c]);return r.delta===-0.33&&r.previous===3.75&&Math.abs(r.current-3.4166666666666665)<1e-9&&weeklyDynamics([c])===null&&weeklyDynamics([a]).delta===1.25;});
    check(width+' weekly cumulative subjects and date boundaries',comparisons);
    await context.close();
   }
