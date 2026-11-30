@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 const fs=require('node:fs');
 const path=require('node:path');
-const sizes=[320,375,393,430];
+const sizes=[320,375,393,430,1280];
 const marks=Array.from({length:35},(_,i)=>({subjectId:'s'+i,subject:'Предмет '+i,value:4,date:'2026-11-19',type:'Урок'}));
 const diary={schemaVersion:1,generatedAt:new Date().toISOString(),children:{polina:{marks,lessons:[],schedule:[]},matvey:{marks,lessons:[],schedule:[]}}};
 let failures=0;
@@ -11,11 +11,11 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
  const browser=await chromium.launch({headless:true});
  try{
   for(const width of sizes){
-   const context=await browser.newContext({viewport:{width,height:width===320?568:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+   const context=await browser.newContext({viewport:{width,height:width===320?568:844},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
    const page=await context.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/school-sync-client.js',route=>route.fulfill({contentType:'application/javascript',body:'window.SchoolSync={readCached:async()=>({data:'+JSON.stringify(diary)+'}),sync:async()=>({source:"network",data:'+JSON.stringify(diary)+'})};'}));
-   await page.route('**/version.json*',route=>route.fulfill({contentType:'application/json',body:'{"version":"1.32.6"}'}));
+   await page.route('**/version.json*',route=>route.fulfill({contentType:'application/json',body:fs.readFileSync(path.join(__dirname,'../version.json'),'utf8')}));
    await page.goto('http://127.0.0.1:8765/school-simple/index.html');
    await page.locator('[data-action="tab"][data-value="grades"]').click();
    await page.waitForTimeout(100);
@@ -39,12 +39,12 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
    const oldSyncBlock=await page.locator('.sync-meta').count();
    check(width+' profile sync information moved to dialog',oldSyncBlock===0,'oldSyncBlock='+oldSyncBlock);
    await page.locator('[data-action="theme"][data-value="dark"]').click();
-   await page.locator('[data-action="accent"][data-value="#ef4444"]').click();
+   check(width+' decorative accent removed',await page.locator('[data-action="accent"]').count()===0);
    await page.reload();
    await page.locator('#profile').click();
-   const settings=await page.evaluate(()=>({theme:document.documentElement.dataset.theme,accent:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()}));
+   const settings=await page.evaluate(()=>({theme:document.documentElement.dataset.theme,accent:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),fg:getComputedStyle(document.documentElement).getPropertyValue('--fg').trim()}));
    check(width+' theme survives reload',settings.theme==='dark',JSON.stringify(settings));
-   check(width+' accent survives reload',settings.accent==='#ef4444',JSON.stringify(settings));
+   check(width+' neutral accent survives reload',settings.accent===settings.fg,JSON.stringify(settings));
    check(width+' JavaScript exceptions',errors.length===0,JSON.stringify(errors));
    // Visual evidence: five screens, two themes, all four mobile widths.
    const screenshotDir=path.join(process.cwd(),'school-ui-screenshots');
@@ -79,7 +79,7 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
    check(width+' weekly KPI and solid chart without area fill',weekly);
    const comparisons=await page.evaluate(()=>{const d=n=>{const t=new Date(TODAY);t.setDate(t.getDate()+n);return iso(t)};const g=(value,n)=>({value,date:d(n)});const a={grades:[g(2,-14),g(3,-13),g(5,-6),g(5,0),g(2,1)]},b={grades:[g(5,-7),g(4,0)]},c={grades:[g(2,0)]};const r=weeklyDynamics([a,b,c]);return r.delta===-0.33&&r.previous===3.75&&Math.abs(r.current-3.4166666666666665)<1e-9&&weeklyDynamics([c])===null&&weeklyDynamics([a]).delta===1.25;});
    check(width+' weekly cumulative subjects and date boundaries',comparisons);
-   const charts=await page.evaluate(()=>{const q=quarterRange(state.quarter),d=n=>{const t=new Date(q.start+'T12:00:00');t.setDate(t.getDate()+n);return iso(t)};state.child=0;state.tab='home';state.chart='line';state.chartLines='111';kids[0].subjects=[{name:'Test',grades:[{value:5,date:d(1),homework:true},{value:3,date:d(2),test:true},{value:4,date:d(3),homework:true,test:true}]}];render();const lines=()=>document.querySelectorAll('.home-line polyline').length;const click=i=>document.querySelector('[data-action="chart-series"][data-value="'+i+'"]').click();const initial=lines()===3;click(1);const hidden=lines()===2&&localStorage.getItem('school-chart-lines')==='101';click(2);click(0);const last=lines()===1;click(1);click(2);const restored=lines()===3;const fit=[];for(const theme of ['light','dark']){state.theme=theme;state.chart='ring';render();fit.push([...document.querySelectorAll('.home-legend-item')].every(el=>el.scrollWidth<=el.clientWidth+1)&&document.documentElement.scrollWidth<=innerWidth+1&&document.querySelectorAll('.home-legend-item small').length===4)}return {initial,hidden,last,restored,fit:fit.every(Boolean)}});
+   const charts=await page.evaluate(()=>{const q=quarterRange(state.quarter),d=n=>{const t=new Date(q.start+'T12:00:00');t.setDate(t.getDate()+n);return iso(t)};state.child=0;state.tab='home';state.chart='line';state.chartLines='111';kids[0].subjects=[{name:'Test',grades:[{value:5,date:d(1),homework:true},{value:3,date:d(2),test:true},{value:4,date:d(3),homework:true,test:true}]}];render();const lines=()=>document.querySelectorAll('.home-line polyline').length;const click=i=>document.querySelector('[data-action="chart-series"][data-value="'+i+'"]').click();const initial=lines()===3;const lineFit=[...document.querySelectorAll('.chart-series')].every(el=>el.scrollWidth<=el.clientWidth+1)&&document.querySelector('.home-line').getBoundingClientRect().width<=document.querySelector('.home-visual').getBoundingClientRect().width+1;click(1);const hidden=lines()===2&&localStorage.getItem('school-chart-lines-v2')==='101';click(2);click(0);const last=lines()===1;click(1);click(2);const restored=lines()===3;const fit=[];for(const theme of ['light','dark']){state.theme=theme;state.chart='ring';render();fit.push([...document.querySelectorAll('.home-legend-item')].every(el=>el.scrollWidth<=el.clientWidth+1)&&document.documentElement.scrollWidth<=innerWidth+1&&document.querySelectorAll('.home-legend-item small').length===4)}return {initial,hidden,last,restored,lineFit,fit:fit.every(Boolean)}});
    check(width+' chart series controls and ring layout',Object.values(charts).every(Boolean),JSON.stringify(charts));
    await context.close();
   }
