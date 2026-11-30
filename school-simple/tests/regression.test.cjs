@@ -27,6 +27,7 @@ function setup(extra = {}) {
     recentUpdatesPanel: () => '<section class="updates-panel"></section>',
     diaryUpdatedAt: '2026-11-19T12:00:00+03:00',
     snapshotAgeMs: () => 0,
+    readSetting: (key,fallback) => fallback,
     btns: () => '',
     escapeHTML: s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'),
     ...extra
@@ -147,4 +148,33 @@ test('teacher remarks: deduplicated, separate from numerical analytics and linke
  const remark={value:'Замечание',type:'Работа на уроке',comment:'нет задания'};
  c.raw={marks:[{id:'1',lessonId:'l',subjectId:'g',subject:'География',date:'2026-11-19',value:2,type:'Домашнее задание'}],lessons:[{id:'l',subjectId:'g',subject:'География',from:'2026-11-19T13:40',estimates:[remark,remark]}]};
  const child=vm.runInContext("mapDiaryChild(raw,'Матвей')",c);assert.equal(child.remarks.length,1);assert.equal(child.remarks[0].lessonId,'l');assert.equal(child.remarks[0].comment,'нет задания');assert.equal(child.subjects[0].grades.length,1);assert.equal(child.subjects[0].grades[0].value,2);assert.equal(child.remarks[0].linked,true);assert.equal(child.subjects[0].grades[0].remarks[0].comment,'нет задания');c.kids[0]=child;assert.equal(c.score(),2);
+});
+
+test('chart visibility: all seven masks, independent children and invalid fallback',()=>{
+ const settings={};const c=setup({readSetting:(key,fallback)=>settings[key]??fallback,btns:items=>items.map(x=>x[0]).join('|')});
+ for(let n=1;n<8;n++){
+  const mask=n.toString(2).padStart(3,'0');settings['school-visible-charts-0']=mask;
+  const expected=['line','ring','weekly'].filter((x,i)=>mask[i]==='1');
+  assert.equal(vm.runInContext('visibleCharts().map(c=>c[0]).join(",")',c),expected.join(','));
+  c.state.chart='invalid';vm.runInContext('ensureChart()',c);assert.equal(c.state.chart,expected[0]);
+  const html=vm.runInContext('home()',c);
+  if(expected.length===1)assert.match(html,/<div class="home-switch"><\/div>/);
+ }
+ settings['school-visible-charts-0']='001';settings['school-visible-charts-1']='100';
+ c.state.child=1;assert.equal(vm.runInContext('visibleCharts()[0][0]',c),'line');
+ c.state.child=0;assert.equal(vm.runInContext('visibleCharts()[0][0]',c),'weekly');
+ settings['school-visible-charts-0']='000';assert.equal(vm.runInContext('visibleCharts().length',c),2);
+});
+test('weekly chart: five days, lesson-time order, remarks, quarter bounds and empty week',()=>{
+ const c=setup();
+ c.kids[0].subjects=[{name:'A',grades:[{value:2,date:'2026-11-19',lessonId:'1',remarks:[{comment:'note'}]},{value:5,date:'2026-11-19',lessonId:'9'},{value:4,date:'2026-11-21'}]}];
+ c.kids[0].lessons=[{id:'1',from:'2026-11-19T12:00'},{id:'9',from:'2026-11-19T09:00'}];
+ const html=vm.runInContext('weeklyChart()',c);
+ assert.equal((html.match(/class="weekly-column"/g)||[]).length,5);
+ assert.equal((html.match(/class="mark weekly-brick/g)||[]).length,2);
+ assert.ok(html.indexOf('>5</button>')<html.indexOf('>2</button>'));
+ assert.match(html,/weekly-brick has-remark/);
+ c.state.gradeWeek='2027-01-20';assert.equal(vm.runInContext('gradeWeek().date',c),'2026-12-28');
+ assert.doesNotMatch(vm.runInContext('weeklyChart()',c),/class="mark weekly-brick/);
+ c.state.gradeWeek='2026-10-01';assert.equal(vm.runInContext('gradeWeek().date',c),'2026-10-26');
 });
