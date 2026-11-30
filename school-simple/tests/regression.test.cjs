@@ -34,7 +34,7 @@ function setup(extra = {}) {
   context.gradeData = () => context.kids[context.state.child].subjects.flatMap(s => s.grades).filter(g => context.inQuarter(g.date));
   context.score = () => context.mean(context.kids[context.state.child].subjects.map(s => s.grades.filter(g => context.inQuarter(g.date))).filter(a => a.length).map(a => context.mean(a.map(g => g.value))));
   vm.createContext(context);
-  vm.runInContext(source.slice(source.indexOf('function weeklyDynamics('),source.indexOf('\nlet state=',source.indexOf('function weeklyDynamics('))) + '\n' + functionSource('holidayInfo','home') + '\n' + functionSource('home','grades') + '\n' + functionSource('homework','syncStatus'), context);
+  vm.runInContext(source.slice(source.indexOf('function cumulativeAverage('),source.indexOf('\nlet state=',source.indexOf('function weeklyDynamics('))) + '\n' + functionSource('holidayInfo','home') + '\n' + functionSource('home','grades') + '\n' + functionSource('homework','syncStatus'), context);
   return context;
 }
 test('home: unweighted subject means drive KPI, delta, and line chart', () => {
@@ -87,15 +87,15 @@ test('homework: unknown next lesson only in all view', () => {
   assert.match(vm.runInContext('homework()',c),/Упражнение 7/);
 });
 
-test('home: seven-day change compares matched weekly subject means', () => {
+test('home: seven-day change compares cumulative quarter averages', () => {
   const c=setup();
   c.kids[0].subjects=[
     {name:'A',grades:[{value:4,date:'2026-11-10'},{value:5,date:'2026-11-18'}]},
     {name:'B',grades:[{value:3,date:'2026-11-10'},{value:5,date:'2026-11-19'}]}
   ];
   const html=vm.runInContext('home()',c);
-  assert.ok(html.includes('<strong class="stat-value"><span style="color:var(--grade-5)">↑</span> +1,50</strong>'), 'seven-day delta should be +1.50');
-  assert.ok(html.includes('К прошлым 7 дням'));
+  assert.ok(html.includes('<strong class="stat-value"><span style="color:var(--grade-5)">↑</span> +0,75</strong>'), 'seven-day delta should be +0.75');
+  assert.ok(html.includes('За последние 7 дней'));
 });
 test('home: seven-day change is unavailable without a baseline', () => {
   const c=setup();
