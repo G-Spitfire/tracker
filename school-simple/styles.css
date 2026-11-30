@@ -409,3 +409,6 @@ html[data-theme=dark]{--line-overall:#A78BFA;--line-homework:#F472B6;--line-test
 @media (max-width: 400px) and (max-height: 720px){.home-visual .home-line{max-height:150px}.chart-series{padding:6px}.chart-series strong{margin-top:2px}}
 
 .mark.remark-mark{color:var(--grade-3);font-weight:700}.notice-item .remark-mark{flex:none}
+
+.mark.has-remark{position:relative}.mark.has-remark::after{content:"";position:absolute;right:3px;top:3px;width:5px;height:5px;border-radius:50%;background:var(--grade-3)}
+.chart-legend{display:flex;justify-content:center;gap:6px}.chart-series{flex:0 0 auto;width:auto;min-width:0;padding-inline:10px}.chart-series>span{justify-content:center}
