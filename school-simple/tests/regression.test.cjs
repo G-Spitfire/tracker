@@ -31,6 +31,7 @@ function setup(extra = {}) {
     escapeHTML: s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'),
     ...extra
   };
+  context.quarterRange = q => context.SCHOOL_QUARTERS[Number(q)-1];
   context.gradeData = () => context.kids[context.state.child].subjects.flatMap(s => s.grades).filter(g => context.inQuarter(g.date));
   context.score = () => context.mean(context.kids[context.state.child].subjects.map(s => s.grades.filter(g => context.inQuarter(g.date))).filter(a => a.length).map(a => context.mean(a.map(g => g.value))));
   vm.createContext(context);
@@ -134,4 +135,9 @@ test('homework: missing schedule does not falsely celebrate a free day', () => {
  const html=vm.runInContext('homework()',c);
  assert.match(html,/Расписание на этот день пока неизвестно/);
  assert.doesNotMatch(html,/homework-celebration/);
+});
+
+test('home: neutral weekly change has no arrow',()=>{
+ const c=setup();c.kids[0].subjects=[{name:'A',grades:[{value:4,date:'2026-11-10'},{value:4,date:'2026-11-19'}]}];
+ assert.match(vm.runInContext('home()',c),/Динамика<\/span>.*?<strong class="stat-value">0,00<\/strong>/s);
 });
