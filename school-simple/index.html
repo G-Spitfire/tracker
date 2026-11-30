@@ -77,13 +77,26 @@ function noticeTrack(){try{
  saveSetting(NOTICE_KEY,JSON.stringify(data));
  }catch(error){console.warn('Notice tracking',error)}}
 function noticeList(){try{return noticeData().events.filter(e=>(e.kind==='grade'||e.kind==='remark')&&e.child===state.child&&(!e.read||(e.readDay||e.day)>=offset(-6))).sort((a,b)=>b.day.localeCompare(a.day))}catch{return []}}
-function noticeUnread(){return noticeList().filter(e=>!e.read).length}
+function groupedUnread(){
+ const events=noticeList().filter(e=>!e.read),current=noticeCurrent(),out=[];
+ for(const e of events.filter(e=>e.kind==='grade'))out.push({...e,keys:[e.noticeId||e.id],comments:[]});
+ for(const e of events.filter(e=>e.kind==='remark')){
+ const r=current.find(x=>x.id===e.id)?.grade||e.grade;
+ const g=r.linked?current.find(x=>x.kind==='grade'&&x.subject===e.subject&&x.child===e.child&&String(x.grade.id)===String(r.linkedGradeId)&&x.grade.date===r.date):null;
+ if(!g){out.push({...e,keys:[e.noticeId||e.id]});continue}
+ let target=out.find(x=>x.id===g.id);
+ if(!target){target={...g,day:e.day,read:false,keys:[],comments:[]};out.push(target)}
+ target.keys.push(e.noticeId||e.id);target.comments.push(r.comment||'Замечание');
+ }
+ return out.sort((a,b)=>b.day.localeCompare(a.day));
+}
+function noticeUnread(){return groupedUnread().length}
 function noticePopup(){
- const events=noticeList().filter(e=>!e.read),count=noticeUnread(),child=state.child,keys=events.filter(e=>!e.read).map(e=>e.noticeId||e.id);
+ const events=groupedUnread(),count=events.length,child=state.child,keys=events.flatMap(e=>e.keys);
  let html=''; const gradeDay=e=>/^\d{4}-\d{2}-\d{2}$/.test(e.grade.date||'')?e.grade.date:'';
  for(const day of [...new Set(events.map(gradeDay))].sort((a,b)=>b.localeCompare(a))){
  html+='<div class="notice-day">'+(day===iso(TODAY)?'Сегодня':day===offset(-1)?'Вчера':day?new Date(day+'T12:00:00').toLocaleDateString('ru-RU'):'Дата не указана')+'</div>';
- for(const e of events.filter(e=>gradeDay(e)===day))html+='<div class="notice-item"><span class="mark '+(e.kind==='remark'?'remark-mark':'')+'">'+(e.kind==='remark'?'!':escapeHTML(e.grade.value))+'</span><div class="notice-grade-text"><strong>'+escapeHTML(e.subject)+'</strong><small>'+escapeHTML(e.grade.type||(e.grade.test?'Контрольная':'Тип работы не указан'))+(e.kind==='remark'?' · '+escapeHTML(e.grade.comment||'Замечание'):'')+(e.previousValue!==undefined?' · '+escapeHTML(e.previousValue)+' → '+escapeHTML(e.grade.value):'')+'</small></div>'+(!e.read?'<i class="notice-dot"></i>':'')+'</div>';
+ for(const e of events.filter(e=>gradeDay(e)===day))html+='<div class="notice-item"><span class="mark '+(e.kind==='remark'?'remark-mark':e.comments?.length?'has-remark':'')+'">'+(e.kind==='remark'?'!':escapeHTML(e.grade.value))+'</span><div class="notice-grade-text"><strong>'+escapeHTML(e.subject)+'</strong><small>'+escapeHTML(e.grade.type||(e.grade.test?'Контрольная':'Тип работы не указан'))+(e.kind==='remark'?' · '+escapeHTML(e.grade.comment||'Замечание'):'')+(e.comments||[]).map(c=>' · '+escapeHTML(c)).join('')+(e.previousValue!==undefined?' · '+escapeHTML(e.previousValue)+' → '+escapeHTML(e.grade.value):'')+'</small></div>'+(!e.read?'<i class="notice-dot"></i>':'')+'</div>';
  }
  const o=openModal('Что нового',html+(events.length?'':'<div class="notice-empty">Новых оценок и замечаний нет</div>'),'<button class="modal-button primary" data-action="notice-read">Прочитал</button>');
  o.classList.add('notice-overlay');
