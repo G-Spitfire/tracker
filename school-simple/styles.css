@@ -407,3 +407,5 @@ html[data-theme=dark]{--line-overall:#A78BFA;--line-homework:#F472B6;--line-test
 
 /* Compact portrait screens: preserve chart width and readable controls. */
 @media (max-width: 400px) and (max-height: 720px){.home-visual .home-line{max-height:150px}.chart-series{padding:6px}.chart-series strong{margin-top:2px}}
+
+.mark.remark-mark{color:var(--grade-3);font-weight:700}.notice-item .remark-mark{flex:none}
