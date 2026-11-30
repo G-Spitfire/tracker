@@ -270,7 +270,7 @@ html.platform-apple .calendar button,html.platform-apple .schedule-month{font-va
 
 /* 1.33.37 — Soft Minimal Compact: shared density tokens and scoped exceptions. */
 body{line-height:1.3}
-.sub,.notice,.lesson,.task,
+.sub,.notice,.lesson,.task{line-height:1.3}
 
 .home-screen{width:calc(100% + 20px);margin-inline:-10px}
 .stats-grid{gap:var(--space-compact);margin-bottom:var(--space-2)}
