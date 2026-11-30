@@ -50,7 +50,7 @@ test('home: unweighted subject means drive KPI, delta, and line chart', () => {
   const html = vm.runInContext('home()', c);
   assert.match(html, /Средний балл<\/span>.*?4,00/s);
   assert.match(html, /Учебных дней подряд/);
-  assert.match(html, /<polyline[^>]+points="24,60 342,60"/, 'line graph uses subject-weighted mean on both dates');
+  assert.match(html, /class="chart-curve" d="M 24 60 C 165 60 165 60 306 60"/, 'line graph uses subject-weighted mean on both dates');
 });
 test('home: no-grade school day counts towards streak', () => {
   const c = setup();
@@ -140,4 +140,11 @@ test('homework: missing schedule does not falsely celebrate a free day', () => {
 test('home: neutral weekly change has no arrow',()=>{
  const c=setup();c.kids[0].subjects=[{name:'A',grades:[{value:4,date:'2026-11-10'},{value:4,date:'2026-11-19'}]}];
  assert.match(vm.runInContext('home()',c),/Динамика<\/span>.*?<strong class="stat-value">0,00<\/strong>/s);
+});
+
+test('teacher remarks: deduplicated, separate from numerical analytics and linked to lesson',()=>{
+ const c=setup();vm.runInContext(functionSource('mapDiaryChild','noticeData'),c);
+ const remark={value:'Замечание',type:'Работа на уроке',comment:'нет задания'};
+ c.raw={marks:[{id:'1',subjectId:'g',subject:'География',date:'2026-11-19',value:2,type:'Домашнее задание'}],lessons:[{id:'l',subjectId:'g',subject:'География',from:'2026-11-19T13:40',estimates:[remark,remark]}]};
+ const child=vm.runInContext("mapDiaryChild(raw,'Матвей')",c);assert.equal(child.remarks.length,1);assert.equal(child.remarks[0].lessonId,'l');assert.equal(child.remarks[0].comment,'нет задания');assert.equal(child.subjects[0].grades.length,1);assert.equal(child.subjects[0].grades[0].value,2);c.kids[0]=child;assert.equal(c.score(),2);
 });
