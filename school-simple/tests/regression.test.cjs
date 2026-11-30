@@ -141,3 +141,10 @@ test('home: neutral weekly change has no arrow',()=>{
  const c=setup();c.kids[0].subjects=[{name:'A',grades:[{value:4,date:'2026-11-10'},{value:4,date:'2026-11-19'}]}];
  assert.match(vm.runInContext('home()',c),/Динамика<\/span>.*?<strong class="stat-value">0,00<\/strong>/s);
 });
+
+test('teacher remarks: deduplicated, separate from numerical analytics and linked to lesson',()=>{
+ const c=setup();vm.runInContext(functionSource('mapDiaryChild','noticeData'),c);
+ const remark={value:'Замечание',type:'Работа на уроке',comment:'нет задания'};
+ c.raw={marks:[{id:'1',subjectId:'g',subject:'География',date:'2026-11-19',value:2,type:'Домашнее задание'}],lessons:[{id:'l',subjectId:'g',subject:'География',from:'2026-11-19T13:40',estimates:[remark,remark]}]};
+ const child=vm.runInContext("mapDiaryChild(raw,'Матвей')",c);assert.equal(child.remarks.length,1);assert.equal(child.remarks[0].lessonId,'l');assert.equal(child.remarks[0].comment,'нет задания');assert.equal(child.subjects[0].grades.length,1);assert.equal(child.subjects[0].grades[0].value,2);c.kids[0]=child;assert.equal(c.score(),2);
+});
