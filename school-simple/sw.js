@@ -1,4 +1,4 @@
-const CACHE_NAME = "school-shell-v1.33.61-holiday-frost-premium";
+const CACHE_NAME = "school-shell-v1.33.62-holiday-frost-premium";
 const SHELL = [
   "./",
   "./index.html",
