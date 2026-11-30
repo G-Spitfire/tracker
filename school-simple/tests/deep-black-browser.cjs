@@ -29,12 +29,16 @@ if(!baseline){const geometry=await p.evaluate(()=>({width:innerWidth,scrollWidth
 if(!baseline){
 await p.evaluate(()=>{state.tab='profile';render()});
 await p.locator('[data-action=chart-visible][data-value=weekly]').click();
+assert.match(await p.locator('[data-action=chart-visible][data-value=weekly]').innerText(),/Оценки за неделю/);
 await shot(theme+'-weekly-settings');
 await p.locator('[data-action=tab][data-value=home]').click();
 await p.locator('[data-action=chart][data-value=weekly]').click();
 assert.equal(await p.locator('.weekly-column').count(),5);
 assert.equal(await p.locator('.weekly-brick').count(),18);
 assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+const bricks=await p.locator('.weekly-brick').evaluateAll(nodes=>nodes.map(el=>({grade:el.textContent,bg:getComputedStyle(el).backgroundColor,fg:getComputedStyle(el).color,pseudo:getComputedStyle(el,'::before').content,height:el.getBoundingClientRect().height})));
+const palette={'5':'rgb(101, 188, 135)','4':'rgb(96, 152, 218)','3':'rgb(226, 182, 91)','2':'rgb(223, 115, 121)'};
+for(const b of bricks){assert.equal(b.bg,palette[b.grade]);assert.equal(b.fg,'rgb(23, 23, 23)');assert.equal(b.pseudo,'none');assert.equal(b.height,27);}
 await shot(theme+'-home-weekly');
 await p.locator('.weekly-brick.has-remark').click();
 assert.match(await p.locator('.detail-overlay').innerText(),/Замечание учителя/);
