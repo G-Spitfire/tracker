@@ -1,8 +1,8 @@
-const CACHE_NAME = "school-shell-v1.33.63-holiday-frost-premium";
+const CACHE_NAME = "school-shell-v1.33.64-holiday-frost-premium";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css",
+  "./styles.css?v=1.33.64",
   "./analytics.js",
   "./manifest.webmanifest",
   "./version.json",
@@ -20,7 +20,7 @@ const SHELL = [
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(SHELL);
+    await cache.addAll(SHELL.map(url => new Request(url, {cache: 'reload'})));
     await self.skipWaiting();
   })());
 });
@@ -44,7 +44,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, {cache: 'no-store'});
         if (response && response.ok) await cache.put(request, response.clone());
         return response;
       } catch {
@@ -58,7 +58,7 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, {cache: 'no-store'});
         if (response && response.ok) await cache.put("./index.html", response.clone());
         return response;
       } catch {
@@ -77,7 +77,7 @@ self.addEventListener("fetch", event => {
     // Prefer fresh application assets; retain cached copies for offline use.
     // This also delivers fixes when a deployment keeps the same app version.
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, {cache: 'no-store'});
       if (response && response.ok) await cache.put(request, response.clone());
       return response;
     } catch {
