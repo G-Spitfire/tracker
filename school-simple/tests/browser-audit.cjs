@@ -13,6 +13,7 @@ const sizes = [
   {name:'iphone-regular', width:393, height:852},
   {name:'iphone-large', width:402, height:874},
   {name:'small-320', width:320, height:568},
+  {name:'desktop', width:1280, height:900},
 ];
 const fakeDiary = {
   schemaVersion:1, generatedAt:new Date().toISOString(),
@@ -51,7 +52,7 @@ async function run() {
  const browser=await (process.env.SCHOOL_BROWSER==='webkit'?webkit:chromium).launch({headless:true});
  try {
   for(const size of sizes) {
-   const context=await browser.newContext({viewport:{width:size.width,height:size.height},deviceScaleFactor:2,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+   const context=await browser.newContext({viewport:{width:size.width,height:size.height},deviceScaleFactor:2,isMobile:size.width<600,hasTouch:size.width<600,serviceWorkers:'block'});
    const page=await context.newPage();
    const errors=[];
    page.on('pageerror',err=>errors.push(err.message));
@@ -84,13 +85,13 @@ async function run() {
     // Compare the actual application with synthetic data, not generated mockups.
     await page.evaluate(()=>{state.motion=false;state.quarter='2';state.date='2026-11-20';render()});
     for(const theme of ['light','dark']){
-      for(const accent of ['#4c8bf5','#16a34a','#8b5cf6','#f97316','#ef4444','#ec4899']){
+      for(const accent of ['neutral']){
         for(const tab of ['home','grades','schedule','homework','profile']){
-          await page.evaluate(({theme,accent,tab})=>{state.theme=theme;state.accent=accent;state.tab=tab;render();window.scrollTo(0,0)},{theme,accent,tab});
+          await page.evaluate(({theme,accent,tab})=>{state.theme=theme;state.tab=tab;render();window.scrollTo(0,0)},{theme,accent,tab});
           const rects=()=>page.evaluate(()=>[...document.querySelectorAll('.head,#nav,#main,#main *')].map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
           await page.evaluate(()=>document.documentElement.dataset.premium='off');
           const before=await rects();
-          if(accent==='#ec4899')await page.screenshot({path:path.join(OUT,view+'-'+theme+'-'+tab+'-current.png')});
+          if(accent==='neutral')await page.screenshot({path:path.join(OUT,view+'-'+theme+'-'+tab+'-current.png')});
           await page.evaluate(()=>document.documentElement.dataset.premium='on');
           const after=await rects();
           record(view,'premium geometry '+theme+' '+accent+' '+tab,JSON.stringify(before)===JSON.stringify(after));
@@ -98,11 +99,11 @@ async function run() {
             const paints=await page.evaluate(()=>[...document.querySelectorAll('.stat-tile')].map(e=>({bg:getComputedStyle(e).backgroundColor,shadow:getComputedStyle(e).boxShadow})));
             record(view,'premium tiles '+theme+' '+accent,paints.length===6&&paints.every(p=>p.shadow!=='none')&&paints[0].bg===paints[2].bg,paints);
           }
-          if(accent==='#ec4899')await page.screenshot({path:path.join(OUT,view+'-'+theme+'-'+tab+'-premium.png')});
+          if(accent==='neutral')await page.screenshot({path:path.join(OUT,view+'-'+theme+'-'+tab+'-premium.png')});
         }
       }
     }
-    await page.evaluate(()=>{saveSetting('school-premium-preview','off');state.motion=true;state.theme='light';state.accent='#4c8bf5';state.tab='home';render()});
+    await page.evaluate(()=>{saveSetting('school-premium-preview','off');state.motion=true;state.theme='light';state.tab='home';render()});
     // Rich, isolated synthetic fixture for final visual review.
     await page.evaluate(()=>{
       window.__previewOriginal=kids[state.child];
@@ -112,11 +113,11 @@ async function run() {
       state.motion=false;state.tab='home';state.chart='line';saveSetting('school-premium-preview','on');render();
     });
     for(const theme of ['light','dark']){
-      await page.evaluate(theme=>{state.theme=theme;state.accent='#4c8bf5';render()},theme);
+      await page.evaluate(theme=>{state.theme=theme;render()},theme);
       record(view,'rich critical risk '+theme,await page.locator('.stat-tile[data-risk="critical"]').count()===1);
       await page.screenshot({path:path.join(OUT,view+'-'+theme+'-rich-risk.png')});
     }
-    await page.evaluate(()=>{kids[state.child]=window.__previewOriginal;delete window.__previewOriginal;saveSetting('school-premium-preview','off');state.motion=true;state.theme='light';state.accent='#4c8bf5';state.tab='home';render()});
+    await page.evaluate(()=>{kids[state.child]=window.__previewOriginal;delete window.__previewOriginal;saveSetting('school-premium-preview','off');state.motion=true;state.theme='light';state.tab='home';render()});
     const initialCalls=await page.evaluate(()=>window.__syncCalls);
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     record(view,'resume within five minutes skips fetch',await page.evaluate(()=>window.__syncCalls)===initialCalls);
@@ -174,7 +175,7 @@ async function run() {
         await page.emulateMedia({reducedMotion:'no-preference'});
         const graph=await page.locator('.home-line').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return {ratio:r.width/p.width,width:r.width,parent:p.width}});
         record(view,'line chart fills available width',graph.ratio>=0.94,graph);
-        const compact=await page.evaluate(()=>{const g=document.querySelector('.stats-grid'),s=document.querySelector('.home-switch .seg'),v=document.querySelector('.home-visual');return {edge:Math.round(g.getBoundingClientRect().left),gap:parseFloat(getComputedStyle(g).gap),height:Math.round(s.getBoundingClientRect().height),chartGap:Math.round(v.getBoundingClientRect().top-s.getBoundingClientRect().bottom)}});record(view,'compact home geometry',compact.edge===6&&compact.gap===6&&compact.height===32&&compact.chartGap===4,compact);
+        const compact=await page.evaluate(()=>{const g=document.querySelector('.stats-grid'),s=document.querySelector('.home-switch .seg'),v=document.querySelector('.home-visual');return {edge:Math.round(g.getBoundingClientRect().left-document.querySelector('.app').getBoundingClientRect().left),gap:parseFloat(getComputedStyle(g).gap),height:Math.round(s.getBoundingClientRect().height),chartGap:Math.round(v.getBoundingClientRect().top-s.getBoundingClientRect().bottom)}});record(view,'compact home geometry',compact.edge===6&&compact.gap===6&&compact.height===32&&compact.chartGap===4,compact);
       }
       if(tab==='grades'){record(view,'grade filters in header',await page.locator('#header-filters #tests-toggle').count()===1&&await page.locator('.grades-column-header').count()===1);}
       if(tab==='schedule'){
@@ -184,7 +185,7 @@ async function run() {
           const main=document.querySelector('main');
           return {count:cards.length,allDirect:cards.every(el=>el.parentElement===main),widths:cards.map(el=>Math.round(el.getBoundingClientRect().width))};
         });
-        record(view,'schedule lessons are independent full-width rows',layout.count>=2&&layout.allDirect&&layout.widths.every(w=>w>=size.width-55),layout);
+        record(view,'schedule lessons are independent full-width rows',layout.count>=2&&layout.allDirect&&layout.widths.every(w=>w>=Math.min(size.width,430)-55),layout);
       }
       const header=await page.evaluate(()=>({gap:parseFloat(getComputedStyle(document.querySelector('.head')).marginBottom),targets:[...document.querySelectorAll('.head .icon,.schedule-arrows .icon')].map(e=>{const r=e.getBoundingClientRect();return [r.width,r.height]})}));record(view,scenario+' header targets and gap',header.gap===8&&header.targets.every(([w,h])=>w>=44&&h>=44),header);
       const g=await geometry(page);
@@ -257,13 +258,9 @@ async function run() {
       await page.locator('[data-action="theme"][data-value="'+theme+'"]').click();
       record(view,'theme '+theme,(await page.locator('html').getAttribute('data-theme'))===theme);
     }
-    for(const accent of ['#4c8bf5','#16a34a','#8b5cf6','#f97316','#ef4444','#ec4899']) {
-      await page.locator('[data-action="accent"][data-value="'+accent+'"]').click();
-      const current=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
-      record(view,'accent '+accent,current.toLowerCase()===accent);
-    }
+    record(view,'no decorative accent selector',await page.locator('[data-action="accent"]').count()===0);
     await page.screenshot({path:path.join(OUT,view+'-profile.png'),fullPage:false});
-    for(const theme of ['light','dark']){await page.locator('[data-action="theme"][data-value="'+theme+'"]').click();for(const accent of ['#4c8bf5','#16a34a','#8b5cf6','#f97316','#ef4444','#ec4899']){await page.locator('[data-action="accent"][data-value="'+accent+'"]').click();const contrast=await page.evaluate(()=>{const s=getComputedStyle(document.documentElement),l=h=>{h=h.trim();if(h.length===4)h='#'+[...h.slice(1)].map(x=>x+x).join('');return h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)},r=(a,b)=>(Math.max(l(a),l(b))+.05)/(Math.min(l(a),l(b))+.05);return {text:r(s.getPropertyValue('--accent-text'),s.getPropertyValue('--surface')),fill:r(s.getPropertyValue('--accent-fill'),s.getPropertyValue('--accent-on'))}});record(view,theme+' contrast '+accent,contrast.text>=4.5&&contrast.fill>=4.5,contrast)}}
+    for(const theme of ['light','dark']){await page.locator('[data-action="theme"][data-value="'+theme+'"]').click();const contrast=await page.evaluate(()=>{const s=getComputedStyle(document.documentElement),l=h=>{h=h.trim();if(h.length===4)h='#'+[...h.slice(1)].map(x=>x+x).join('');return h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)},r=(a,b)=>(Math.max(l(a),l(b))+.05)/(Math.min(l(a),l(b))+.05);return {text:r(s.getPropertyValue('--accent-text'),s.getPropertyValue('--surface')),fill:r(s.getPropertyValue('--accent-fill'),s.getPropertyValue('--accent-on'))}});record(view,theme+' neutral contrast',contrast.text>=4.5&&contrast.fill>=4.5,contrast)}
     await page.locator('[data-action="child"][data-value="1"]').click();
     await page.locator('#profile').click();
     await page.locator('[data-action="tab"][data-value="grades"]').click();
