@@ -26,6 +26,31 @@ const suffix=tab+(mode?'-'+mode:'');const n=(baseline?'baseline-':theme+'-')+suf
 if(baseline){results.push({name:n,pixelIdentical:fs.readFileSync(path.join(out,viewport.width+'-'+n+'.png')).equals(fs.readFileSync(path.join(out,viewport.width+'-light-'+suffix+'.png')))});}
 if(!baseline){const geometry=await p.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,bg:getComputedStyle(document.body).backgroundColor,tile:document.querySelector('.stat-tile:not([data-risk])')?getComputedStyle(document.querySelector('.stat-tile:not([data-risk])')).backgroundColor:null}));assert.equal(geometry.width,viewport.width);assert.ok(geometry.scrollWidth<=viewport.width);if(theme==='dark'){assert.equal(geometry.bg,'rgb(0, 0, 0)');if(geometry.tile)assert.equal(geometry.tile,'rgb(23, 23, 23)');}results.push({name:n,...geometry});}
 }
+if(!baseline){
+await p.evaluate(()=>{state.tab='profile';render()});
+await p.locator('[data-action=chart-visible][data-value=weekly]').click();
+await shot(theme+'-weekly-settings');
+await p.locator('[data-action=tab][data-value=home]').click();
+await p.locator('[data-action=chart][data-value=weekly]').click();
+assert.equal(await p.locator('.weekly-column').count(),5);
+assert.equal(await p.locator('.weekly-brick').count(),18);
+assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+await shot(theme+'-home-weekly');
+await p.locator('.weekly-brick.has-remark').click();
+assert.match(await p.locator('.detail-overlay').innerText(),/Замечание учителя/);
+await p.evaluate(()=>document.querySelector('.detail-overlay').click());
+await p.locator('[data-action=grade-week][data-value="-1"]').click();
+assert.equal(await p.locator('.weekly-brick').count(),12);
+await p.evaluate(()=>{state.tab='profile';render()});
+await p.locator('[data-action=chart-visible][data-value=line]').click();
+await p.locator('[data-action=chart-visible][data-value=ring]').click();
+assert.ok(await p.locator('[data-action=chart-visible][data-value=weekly]').isDisabled());
+await p.locator('[data-action=tab][data-value=home]').click();
+assert.equal(await p.locator('.home-switch button').count(),0);
+await p.reload();await p.waitForFunction(()=>dataSource==='live');
+assert.equal(await p.locator('.weekly-column').count(),5);
+await p.evaluate(t=>{state.theme=t;state.motion=false;state.gradeWeek=null;state.chart='line';saveSetting('school-visible-charts-'+state.child,'110');render()},theme);
+}
 if(!baseline){await p.evaluate(()=>{state.tab='grades';state.gradesView='grades';render()});await p.locator('.subject .has-remark').first().click();if(!await p.locator('.detail-overlay').innerText().then(t=>t.includes('Замечание учителя')))throw Error('Linked remark missing');await shot(theme+'-remark-dialog');await p.evaluate(()=>document.querySelector('.detail-overlay').click());await p.locator('.subject .mark').first().click();await shot(theme+'-grade-dialog');await p.evaluate(()=>document.querySelector('.detail-overlay').click());await p.locator('[data-action=tab][data-value=home]').click();await p.locator('#notice-indicator').click();await shot(theme+'-notice-dialog');await p.evaluate(()=>document.querySelector('.detail-overlay').click());await p.locator('#sync-indicator').click();await shot(theme+'-sync-dialog');await p.evaluate(()=>document.querySelector('.detail-overlay').click());}
 }
 if(!baseline){for(const theme of ['light','dark','system']){for(const scheme of ['light','dark']){await p.emulateMedia({colorScheme:scheme});for(const accent of ['neutral']){const roles=await p.evaluate(({theme,accent})=>{state.theme=theme;state.tab='home';state.chart='ring';render();const css=getComputedStyle(document.documentElement);state.tab='grades';state.gradesView='forecast';render();const forecasts=[...document.querySelectorAll('.forecast-item')].map(el=>({grade:el.querySelector('.forecast-result').textContent,bar:getComputedStyle(el.querySelector('.forecast-fill')).backgroundColor,text:getComputedStyle(el.querySelector('.forecast-result')).color}));return {forecasts,grade5:css.getPropertyValue('--grade-5').trim(),grade3:css.getPropertyValue('--grade-3').trim(),accent:css.getPropertyValue('--accent').trim(),fg:css.getPropertyValue('--fg').trim(),width:document.documentElement.scrollWidth}},{theme,accent});const dark=theme==='dark'||theme==='system'&&scheme==='dark';assert.equal(roles.grade5,dark?'#65BC87':'#36865B');assert.equal(roles.grade3,dark?'#E2B65B':'#B88626');assert.equal(roles.accent,roles.fg);assert.deepEqual([...new Set(roles.forecasts.map(f=>f.grade))].sort(),['2','3','4','5']);for(const f of roles.forecasts){assert.equal(f.text,dark?'rgb(245, 245, 245)':'rgb(23, 23, 26)');if(f.grade==='3'){assert.equal(f.bar,dark?'rgb(226, 182, 91)':'rgb(184, 134, 38)');assert.equal(f.text,dark?'rgb(245, 245, 245)':'rgb(23, 23, 26)');}}assert.ok(roles.width<=viewport.width);results.push({theme,scheme,...roles});}}}await p.evaluate(()=>{render()});await p.clock.setFixedTime(new Date('2026-12-01T12:00:00+03:00'));await p.reload();await p.waitForFunction(()=>dataSource==='live');for(const theme of ['dark','light']){await p.evaluate(t=>{state.theme=t;state.motion=false;state.tab='home';state.chart='line';kids[0].name='Ученица';render()},theme);await shot(theme+'-holiday');}results.push({errors});}
