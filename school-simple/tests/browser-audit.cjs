@@ -13,6 +13,7 @@ const sizes = [
   {name:'iphone-regular', width:393, height:852},
   {name:'iphone-large', width:402, height:874},
   {name:'small-320', width:320, height:568},
+  {name:'desktop', width:1280, height:900},
 ];
 const fakeDiary = {
   schemaVersion:1, generatedAt:new Date().toISOString(),
@@ -51,7 +52,7 @@ async function run() {
  const browser=await (process.env.SCHOOL_BROWSER==='webkit'?webkit:chromium).launch({headless:true});
  try {
   for(const size of sizes) {
-   const context=await browser.newContext({viewport:{width:size.width,height:size.height},deviceScaleFactor:2,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+   const context=await browser.newContext({viewport:{width:size.width,height:size.height},deviceScaleFactor:2,isMobile:size.width<600,hasTouch:size.width<600,serviceWorkers:'block'});
    const page=await context.newPage();
    const errors=[];
    page.on('pageerror',err=>errors.push(err.message));
@@ -184,7 +185,7 @@ async function run() {
           const main=document.querySelector('main');
           return {count:cards.length,allDirect:cards.every(el=>el.parentElement===main),widths:cards.map(el=>Math.round(el.getBoundingClientRect().width))};
         });
-        record(view,'schedule lessons are independent full-width rows',layout.count>=2&&layout.allDirect&&layout.widths.every(w=>w>=size.width-55),layout);
+        record(view,'schedule lessons are independent full-width rows',layout.count>=2&&layout.allDirect&&layout.widths.every(w=>w>=Math.min(size.width,430)-55),layout);
       }
       const header=await page.evaluate(()=>({gap:parseFloat(getComputedStyle(document.querySelector('.head')).marginBottom),targets:[...document.querySelectorAll('.head .icon,.schedule-arrows .icon')].map(e=>{const r=e.getBoundingClientRect();return [r.width,r.height]})}));record(view,scenario+' header targets and gap',header.gap===8&&header.targets.every(([w,h])=>w>=44&&h>=44),header);
       const g=await geometry(page);
