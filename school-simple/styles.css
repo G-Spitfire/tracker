@@ -417,3 +417,8 @@ html[data-theme=dark]{--line-overall:#A78BFA;--line-homework:#F472B6;--line-test
 @media(prefers-reduced-motion:no-preference){[data-motion="on"] .weekly-grid{animation:weekly-in 200ms ease-out}}@keyframes weekly-in{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 
 .weekly-stack .weekly-brick{--ring-five:#65BC87;--ring-four:#6098DA;--ring-three:#E2B65B;--ring-two:#DF7379}.weekly-brick.has-remark::after{background:#704000}
+
+/* Weekly grade bricks have their own surface, not the shared mark inset. */
+.weekly-stack .weekly-brick.mark::before{content:none;display:none}
+.weekly-stack .weekly-brick.mark{appearance:none;padding:0;box-shadow:none;display:grid;place-items:center;line-height:1;color:#171717;background:var(--brick);border:0;border-radius:5px}
+.weekly-header strong{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.weekly-header button{display:grid;place-items:center;padding:0;line-height:1}.weekly-column>span{font-weight:500}
