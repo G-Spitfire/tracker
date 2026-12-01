@@ -519,3 +519,9 @@ body.is-profile .theme-mode-icons button[aria-pressed=true]{background:transpare
 body.is-profile .theme-mode-icons button[aria-pressed=true]::before{content:'';position:absolute;inset:3px 0;background:var(--surface);border:1px solid var(--line);border-radius:20px;z-index:-1}
 body.is-profile .profile-entry{background:var(--surface);border:1px solid var(--line)}
 body.is-profile .profile-settings .profile-footer{font-size:10px;line-height:1.6;padding:6px 0;color:var(--muted)}
+
+/* Charge KPI: reserve space for 100%, preserve battery aspect ratio. */
+.stat-value.charge-value{display:flex;align-items:center;gap:6px;min-height:29.4px;font-size:22px;line-height:1.05}
+.charge-battery{display:block;width:96px;max-width:96px;min-width:0;flex:0 1 96px;height:auto;aspect-ratio:101/29}
+.charge-value [data-charge-number]{flex:0 0 4ch;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:360px){.stat-value.charge-value{font-size:20px;min-height:25.2px}}

@@ -68,7 +68,10 @@ test('holiday: December calendar, Russian plurals, annual reset and explicit sel
   for(const [month,day,expected,word] of [[10,30,null,null],[11,1,30,'дней'],[11,15,16,'дней'],[11,19,12,'дней'],[11,27,4,'дня'],[11,30,1,'день'],[11,31,0,'дней'],[0,1,null,null]]){
     const c=setup({TODAY:new Date(2027,month,day,12)});
     const info=vm.runInContext('holidayInfo()',c);
-    assert.match(vm.runInContext('home()',c),/Доля пятёрок/);
+    const defaultHome=vm.runInContext('home()',c);
+    assert.match(defaultHome,/Доля пятёрок/);
+    assert.doesNotMatch(defaultHome,/До Нового года|Новый год сегодня!|holiday-ice/);
+    assert.equal((defaultHome.match(/class="stat-tile"/g)||[]).length,6);
     vm.runInContext("saveKpis(['average','trend','holiday','alert','flame','homework'])",c);
     const html=vm.runInContext('home()',c);
     assert.equal((html.match(/class="stat-tile(?: holiday-ice)?"/g)||[]).length,6);
@@ -95,7 +98,7 @@ test('homework: unknown next lesson only in all view', () => {
   assert.match(vm.runInContext('homework()',c),/Упражнение 7/);
 });
 
-test('home: daily change compares cumulative quarter averages', () => {
+test('home: charge uses quarter grades', () => {
   const c=setup();
   c.kids[0].subjects=[
     {name:'A',grades:[{value:4,date:'2026-11-10'},{value:5,date:'2026-11-18'}]},
@@ -105,7 +108,7 @@ test('home: daily change compares cumulative quarter averages', () => {
   assert.match(html,/Заряд успеваемости/); assert.match(html,/>75%<\/span>/);
   assert.ok(html.includes('За четверть'));
 });
-test('home: daily change is unavailable without a baseline', () => {
+test('home: charge is unavailable without grades', () => {
   const c=setup();
   c.kids[0].subjects=[];
   const html=vm.runInContext('home()',c);
@@ -146,7 +149,7 @@ test('homework: missing schedule does not falsely celebrate a free day', () => {
 
 test('home: neutral daily change has no arrow',()=>{
  const c=setup();c.kids[0].subjects=[{name:'A',grades:[{value:4,date:'2026-11-10'},{value:4,date:'2026-11-19'}]}];
- assert.equal(vm.runInContext('achievementCharge([{value:5},{value:2,type:"Контрольная работа"}])',c),25);
+ assert.equal(vm.runInContext('achievementCharge([{value:5},{value:2,type:"Контрольная работа"}])',c),14);
 });
 
 test('teacher remarks: deduplicated, separate from numerical analytics and linked to lesson',()=>{
@@ -189,3 +192,5 @@ test('KPI selection: six unique slots, independent profiles and reset',()=>{cons
 test('vacation countdown follows quarter boundaries',()=>{const c=setup();assert.equal(vm.runInContext("vacationInfo('2026-10-23').value",c),'1');assert.equal(vm.runInContext("vacationInfo('2026-10-24').value",c),'Каникулы!');assert.equal(vm.runInContext("vacationInfo('2026-11-01').value",c),'61');});
 
 test('weighted achievement charge',()=>{const c=setup();const run=x=>vm.runInContext(x,c);assert.equal(run('achievementCharge([{value:5,type:"Контрольная работа"},{value:3,type:"Тест"},{value:4}])'),67);assert.equal(run('achievementCharge([{value:2}])'),0);assert.equal(run('achievementCharge([{value:5}])'),100);});
+
+test('double penalty for failing grades',()=>{const c=setup();for(const [type,w] of [['Домашняя работа',1],['Тест',2],['Контрольная работа',3]]){for(const value of [2,3])assert.equal(vm.runInContext('achievementCharge('+JSON.stringify([{value:5},{value,type}])+')',c),Math.round(100/(1+w*(value===2?2:1))));}});
