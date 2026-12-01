@@ -164,7 +164,7 @@ async function run() {
         record(view,'native tap highlight disabled',await page.locator('#nav button').first().evaluate(el=>getComputedStyle(el).webkitTapHighlightColor==='rgba(0, 0, 0, 0)'));
         await page.evaluate(()=>{motionPending.add(state.child);render();render();});
         record(view,'bell animation survives repeated render',await page.locator('#notice-indicator svg.motion-bell').count()===1);
-        record(view,'KPI animation duration 800 ms',await page.evaluate(()=>motionAfterRender.toString().includes('(t-start)/800')));
+        record(view,'KPI animation duration 2000 ms',await page.evaluate(()=>motionAfterRender.toString().includes('(t-start)/2000')));
         await page.waitForTimeout(500);
         await page.locator('[data-action="tab"][data-value="grades"]').click();
         await page.locator('[data-action="tab"][data-value="home"]').click();
@@ -236,7 +236,7 @@ async function run() {
       if((await kpiSwitch.getAttribute('aria-checked')==='true')!==kpi)await kpiSwitch.click();
       const result=await page.evaluate(async({charts,kpi})=>{
         const persisted=readSetting('school-motion-charts','on')===(charts?'on':'off')&&readSetting('school-motion-kpi','on')===(kpi?'on':'off');
-        state.tab='home';state.chart='line';motionContext='';render();
+        state.tab='home';state.chart='line';motionContext='';motionDisplayed.clear();motionValues.clear();render();
         const graph=!!document.querySelector('.chart-curve')?.getAnimations().length;
         const target=motionValues.values().next().value;
         await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
