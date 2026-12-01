@@ -96,6 +96,14 @@
   const mean = values => {const a=values.filter(x=>x!==null);return a.length?a.reduce((n,x)=>n+x,0)/a.length:null;};
   const dayProgress = (s,d,hs=s.habits) => mean(hs.filter(h=>scheduled(h,d)).map(h=>fraction(val(s,h,d),config(h,d).goal)));
   const activeCount = (s,d,hs=s.habits) => hs.filter(h=>config(h,d)&&val(s,h,d)>0).length;
+  function weekAmount(s,h,d) {
+    const v=config(h,d);
+    if(!v||v.schedule!=="weekly"||v.weeklyTarget===undefined)return null;
+    const ds=range(monday(d),7).filter(x=>active(h,x)&&config(h,x)===v);
+    const check=(v.type||h.type)==="check";
+    return {goal:check?Math.min(ds.length,Math.ceil(v.weeklyTarget*ds.length/7)):v.weeklyTarget*ds.length/7,
+      actual:ds.filter(x=>x<=d).reduce((n,x)=>n+(check?Math.min(1,val(s,h,x)):val(s,h,x)),0)};
+  }
   function weekHabit(s,h,d) {
     const groups=new Map();
     for(const x of range(monday(d),7)){
@@ -215,7 +223,7 @@
     pct,
     stats,
     valid,
-    fraction, mean, dayProgress, activeCount, weekHabit, weekProgress,
+    fraction, mean, dayProgress, activeCount, weekHabit, weekProgress, weekAmount,
   };
   if (typeof module !== "undefined") module.exports = g.Core;
 })(globalThis);
