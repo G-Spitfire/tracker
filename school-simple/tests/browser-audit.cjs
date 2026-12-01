@@ -261,14 +261,20 @@ async function run() {
     await page.locator('[data-action="quarter"][data-value="2"]').click();
     const oldSyncBlock=await page.locator('.sync-meta').count();
     record(view,'profile sync information moved to dialog',oldSyncBlock===0,{oldSyncBlock});
-    for(const theme of ['light','dark','system']) {
+    for(const theme of ['light','dark','system','lavender','rose']) {
       await page.locator('[data-action="theme"][data-value="'+theme+'"]').click();
       record(view,'theme '+theme,(await page.locator('html').getAttribute('data-theme'))===theme);
     }
     record(view,'no decorative accent selector',await page.locator('[data-action="accent"]').count()===0);
     await page.screenshot({path:path.join(OUT,view+'-profile.png'),fullPage:false});
     for(const theme of ['light','dark']){await page.locator('[data-action="theme"][data-value="'+theme+'"]').click();const contrast=await page.evaluate(()=>{const s=getComputedStyle(document.documentElement),l=h=>{h=h.trim();if(h.length===4)h='#'+[...h.slice(1)].map(x=>x+x).join('');return h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)},r=(a,b)=>(Math.max(l(a),l(b))+.05)/(Math.min(l(a),l(b))+.05);return {text:r(s.getPropertyValue('--accent-text'),s.getPropertyValue('--surface')),fill:r(s.getPropertyValue('--accent-fill'),s.getPropertyValue('--accent-on'))}});record(view,theme+' neutral contrast',contrast.text>=4.5&&contrast.fill>=4.5,contrast)}
+    await page.locator('[data-action="theme"][data-value="lavender"]').click();
     await page.locator('[data-action="child"][data-value="1"]').click();
+    await page.locator('[data-action="theme"][data-value="rose"]').click();
+    await page.locator('[data-action="child"][data-value="0"]').click();
+    record(view,'personal lavender restored',await page.locator('html').getAttribute('data-theme')==='lavender');
+    await page.locator('[data-action="child"][data-value="1"]').click();
+    record(view,'personal rose restored',await page.locator('html').getAttribute('data-theme')==='rose');
     await page.locator('#profile').click();
     await page.locator('[data-action="tab"][data-value="grades"]').click();
     record(view,'child switching',await page.getByText('Русский язык',{exact:true}).first().isVisible());
