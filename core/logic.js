@@ -15,7 +15,7 @@
   const config = (h, d) =>
     [...(h.versions || [])].reverse().find((v) => v.from <= d);
   const active = (h, d) =>
-    !!config(h, d) && (!h.archived || d < h.archived) &&
+    !!config(h, d) && (!h.archived || d < h.archived || (h.archiveInclusive === true && d === h.archived)) &&
     !(h.pauses || []).some(p => d >= p.from && d < p.to);
   const scheduled = (h, d) => {
     const v = config(h, d);
@@ -32,13 +32,12 @@
   };
   const weekly = (s, h, d) => {
     const start = monday(d);
-    const ds = range(start, 7).filter(
-      (x) => x <= d && active(h, x) && config(h, x).schedule === "weekly",
-    );
+    const eligible = range(start, 7).filter(x => active(h,x) && config(h,x).schedule === "weekly");
+    const ds = eligible.filter(x => x <= d);
     const v = ds.length ? config(h, ds[ds.length - 1]) : null;
     return {
       count: ds.filter((x) => complete(s, h, x)).length,
-      goal: v?.frequency || 0,
+      goal: v ? Math.min(v.frequency, eligible.length) : 0,
     };
   };
   const daily = (s, d, hs = s.habits) => {
@@ -46,6 +45,7 @@
     return {
       done: list.filter((h) => complete(s, h, d)).length,
       total: list.length,
+      volume: list.reduce((n,h)=>n+Math.min(1,val(s,h,d)/config(h,d).goal),0),
     };
   };
   const pct = (n, d) => (d ? Math.round((100 * n) / d) : null);
@@ -55,6 +55,7 @@
     return {done: a.done + flexible,total:a.total + flexible};
   };
   function stats(s, from, to, hs = s.habits) {
+    let volume = 0, volumeTotal = 0;
     let done = 0,
       total = 0,
       streak = 0,
@@ -65,6 +66,8 @@
       const a = daily(s, d, hs);
       done += a.done;
       total += a.total;
+      volume += a.volume;
+      volumeTotal += a.total;
       actions += a.done + hs.filter(h => active(h,d) && config(h,d).schedule === "weekly" && complete(s,h,d)).length;
       const act = activity(s,d,hs);
       days.push({ d, ...act, p: pct(act.done, act.total) });
@@ -84,16 +87,17 @@
         }
       }
     }
-    return { done, total, p: pct(done, total), best, actions, days };
+    return { done, total, p: pct(done, total), volumePct:pct(volume,volumeTotal), best, actions, days };
   }
+  const record = x => !!x && typeof x === "object" && !Array.isArray(x);
   function valid(s) {
     if (
       !s ||
       s.schema !== 1 ||
       !Array.isArray(s.habits) ||
-      !s.logs ||
-      typeof s.logs !== "object" ||
-      !s.settings ||
+      !record(s.logs) ||
+      !record(s.settings) ||
+      (s.settings.group !== undefined && typeof s.settings.group !== "boolean") ||
       !["sage", "sand", "ocean", "stone"].includes(s.settings.palette)
     )
       return false;
@@ -112,6 +116,10 @@
       )
         return false;
       if (h.archived && !validDate(h.archived)) return false;
+      if(h.archiveInclusive !== undefined && typeof h.archiveInclusive !== "boolean") return false;
+      if(h.category !== undefined && typeof h.category !== "string")return false;
+      if(h.unit !== undefined && typeof h.unit !== "string")return false;
+      if(h.icon !== undefined && !["star","book","body","time","water","leaf","brain","check"].includes(h.icon))return false;
       if (h.pauses !== undefined && (!Array.isArray(h.pauses) || h.pauses.some(p => !p || !validDate(p.from) || !validDate(p.to) || p.from > p.to))) return false;
       if (h.color !== undefined && (!Number.isInteger(h.color) || h.color < 0 || h.color > 4)) return false;
       ids.add(h.id);
@@ -138,7 +146,7 @@
       }
     }
     for (const [id, entries] of Object.entries(s.logs)) {
-      if (!ids.has(id) || !entries || typeof entries !== "object") return false;
+      if (!ids.has(id) || !record(entries)) return false;
       for (const [d, v] of Object.entries(entries))
         if (
           !validDate(d) ||

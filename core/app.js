@@ -91,7 +91,8 @@ let state = {
   filter = "all",
   db,
   saveQueue = Promise.resolve(),
-  lastToday = C.today();
+  lastToday = C.today(),
+  saveFailed = false, storageBlocked = false;
 const id = () =>
   crypto.randomUUID?.() ||
   Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -111,6 +112,7 @@ function readDB() {
   });
 }
 function save() {
+  if(storageBlocked)return Promise.resolve(false);
   const copy = JSON.parse(JSON.stringify(state));
   saveQueue = saveQueue
     .catch(() => {})
@@ -119,14 +121,16 @@ function save() {
         new Promise((resolve, reject) => {
           const tx = db.transaction("data", "readwrite");
           tx.objectStore("data").put(copy, "state");
-          tx.oncomplete = resolve;
+          tx.oncomplete = () => {saveFailed=false;resolve(true);};
           tx.onerror = () => reject(tx.error);
           tx.onabort = () => reject(tx.error);
         }),
     )
     .catch((e) => {
+      saveFailed=true;
       toast("Ошибка сохранения. Экспортируйте резервную копию.");
       console.error(e);
+      return false;
     });
   return saveQueue;
 }
@@ -170,7 +174,7 @@ function btn(action, label, body, cls = "") {
   return `<button class="${cls}" data-action="${action}" aria-label="${esc(label)}">${body}</button>`;
 }
 function setValue(h, d, n) {
-  if (d > C.today() || !C.active(h, d)) return;
+  if (storageBlocked || d > C.today() || !C.active(h, d) || (h.archived && d === h.archived)) return;
   const v = Number(n);
   if (!Number.isFinite(v) || v < 0) return;
   state.logs[h.id] ??= {};
@@ -188,6 +192,7 @@ function motionKey(el) {
   return bar ? "bar:"+bar.title.split(":")[0] : "";
 }
 function render() {
+  if(storageBlocked)return;
   const oldTab = app.dataset.tab;
   const previous = new Map([...app.querySelectorAll(".check,.quick,.progress i,.weekly-progress i,.barfill,.day em i")].map(el => [motionKey(el),{cls:el.className, width:el.style.width, height:el.style.height, text:el.textContent}]));
   const oldScore = app.querySelector(".hero .big")?.textContent;
@@ -256,7 +261,7 @@ function todayView() {
     }).join("")}</div><div class="hero core-hero"><div class="core-dial" role="img" aria-label="Дневной план: ${score(ratio(a))}"><svg viewBox="0 0 120 120" aria-hidden="true">${Array.from({length:60},(_,i)=>`<line class="dial-tick ${ratio(a)!==null&&i<Math.round(ratio(a)*.6)?"lit":""}" x1="60" x2="60" y1="5" y2="${i%5===0?17:13}" transform="rotate(${i*6} 60 60)"/>`).join("")}</svg><div class="dial-label"><div class="big">${score(ratio(a))}</div><span>ДЕНЬ</span></div></div><div class="hero-summary"><div class="eyebrow">Дневной план</div><b>${a.total?`${a.done} из ${a.total}`:"Нет плана"}</b><div class="muted">${a.total?"привычек выполнено":"на выбранный день"}</div>${wh.length?`<div class="week-summary"><div class="eyebrow">Гибкие привычки · неделя</div><b>${wh.reduce((n,h)=>{const x=C.weekly(state,h,selected);return n+Math.min(x.count,x.goal)},0)} из ${wh.reduce((n,h)=>n+C.weekly(state,h,selected).goal,0)}</b></div>`:""}</div></div><div class="row between section"><h2>Привычки</h2>${btn("group",state.settings.group?"Показать единый список":"Группировать по категориям",state.settings.group?'<svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>':'<svg viewBox="0 0 24 24"><path d="M4 4h5v5H4zM12 6.5h8M4 15h5v5H4zM12 17.5h8"/></svg>',"iconbtn grouping "+(state.settings.group?"grouped":""))}</div>`;
   if (!hs.length && !wh.length)
     html += `<div class="empty">${state.habits.length ? "На этот день нет запланированных привычек." : "Начните с одного маленького действия."}<br><button class="primary" data-action="new" style="margin-top:14px">Создать привычку</button></div>`;
-  const all = state.habits.filter(h => hs.includes(h) || wh.includes(h));
+  const all = state.habits.filter(h => (hs.includes(h) || wh.includes(h)) && (!h.archived || selected < h.archived));
   const renderRows = list => list.map(h => habitRow(h, selected, wh.includes(h))).join("");
   if (all.length) {
     if (state.settings.group) {
@@ -304,7 +309,7 @@ function progressView() {
     );
   return (
     header("Прогресс") +
-    `<div class="segments">${[7, 30, 90].map((n) => btn("period:" + n, n + " дней", n + " дней", period === n ? "active" : "")).join("")}</div><select id="filter" aria-label="Фильтр статистики">${options}</select><div class="panel"><div class="eyebrow">Регулярность</div><div class="row"><div class="big">${score(s.p)}</div>${diff === null ? "" : `<span class="muted">${diff > 0 ? "+" : ""}${diff} п.п.</span>`}</div><details class="metric-help"><summary aria-label="Как считается регулярность">ⓘ Как считается</summary><p class="muted">Дневные планы и завершённые недели. Текущая гибкая недельная цель отображается отдельно.</p></details>${s.days.filter(x=>x.p!==null).length <= 1 && !s.actions ? `<div class="empty chart-empty">История только начинается. Отмечайте привычки, чтобы увидеть динамику.</div>` : `<div class="chart">${s.days.map((x) => `<button data-action="inspect:${x.d}" aria-label="${short(x.d)}: ${score(x.p)}" style="height:${x.p === null ? 0 : Math.max(2, x.p)}%;opacity:${x.p === null ? 0 : 1}"></button>`).join("")}</div><div class="row between muted"><span>${short(from)}</span><span>${short(now)}</span></div>`}<div class="row" style="margin-top:12px"><div class="metric"><span class="muted">Выполнено</span><b>${s.actions}</b></div><div class="metric"><span class="muted">Лучшая серия</span><b>${s.best} дн.</b></div></div><details class="metric-help"><summary aria-label="Как считается серия">ⓘ О серии</summary><p class="muted">Дни с выполнением всего дневного плана; дни отдыха не прерывают серию.</p></details></div><div class="panel activity-panel"><div class="row between"><h2>Активность</h2><span class="muted">${short(from)} — ${short(now)}</span></div><div class="heat-wrap"><div class="heat-labels">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(x=>`<span>${x}</span>`).join("")}</div><div class="heat ${period===90?"heat-long":""}">${heatDates
+    `<div class="segments">${[7, 30, 90].map((n) => btn("period:" + n, n + " дней", n + " дней", period === n ? "active" : "")).join("")}</div><select id="filter" aria-label="Фильтр статистики">${options}</select><div class="panel"><div class="eyebrow">Регулярность</div><div class="row"><div class="big">${score(s.p)}</div>${diff === null ? "" : `<span class="muted">${diff > 0 ? "+" : ""}${diff} п.п.</span>`}</div><details class="metric-help"><summary aria-label="Как считается регулярность">ⓘ Как считается</summary><p class="muted">Дневные планы и завершённые недели. Текущая гибкая недельная цель отображается отдельно.</p></details>${s.days.filter(x=>x.p!==null).length <= 1 && !s.actions ? `<div class="empty chart-empty">История только начинается. Отмечайте привычки, чтобы увидеть динамику.</div>` : `<div class="chart">${s.days.map((x) => `<button data-action="inspect:${x.d}" aria-label="${short(x.d)}: ${score(x.p)}" style="height:${x.p === null ? 0 : Math.max(2, x.p)}%;opacity:${x.p === null ? 0 : 1}"></button>`).join("")}</div><div class="row between muted"><span>${short(from)}</span><span>${short(now)}</span></div>`}${s.volumePct!==null?`<div class="muted">Объём дневного плана: ${s.volumePct}%</div>`:""}<div class="row" style="margin-top:12px"><div class="metric"><span class="muted">Выполнено</span><b>${s.actions}</b></div><div class="metric"><span class="muted">Лучшая серия</span><b>${s.best} дн.</b></div></div><details class="metric-help"><summary aria-label="Как считается серия">ⓘ О серии</summary><p class="muted">Дни с выполнением всего дневного плана; дни отдыха не прерывают серию.</p></details></div><div class="panel activity-panel"><div class="row between"><h2>Активность</h2><span class="muted">${short(from)} — ${short(now)}</span></div><div class="heat-wrap"><div class="heat-labels">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(x=>`<span>${x}</span>`).join("")}</div><div class="heat ${period===90?"heat-long":""}">${heatDates
       .map((d) => {
         const p = d < from || d > now ? null : ratio(C.activity(state, d, hs));
         return `<button ${d < from || d > now ? "disabled" : ""} data-action="inspect:${d}" aria-label="${short(d)}: ${score(p)}" class="${d===now?"heat-today":""}" style="opacity:${d < from || d > now ? 0.15 : p === null ? 0.42 : 1};background:${p === null ? "var(--line)" : `color-mix(in srgb,var(--accent) ${p}%,var(--soft))`};color:${p!==null&&p>=65?"white":"var(--ink)"}">${C.parse(d).getDate()}</button>`;
@@ -414,7 +419,7 @@ function settingRow(action,label,glyph,meta="") {
 function settings() {
   sheetReturn=null;
   const active=state.habits.filter(h=>!h.archived).length, archived=state.habits.length-active;
-  show(`<h2>Настройки</h2><div class="settings-section"><div class="eyebrow">Оформление</div><div class="palette-grid">${Object.entries(palettes).map(([k,p])=>`<button class="palette-choice ${state.settings.palette===k?"active":""}" data-action="palette:${k}" aria-pressed="${state.settings.palette===k}"><span class="palette-preview" style="--preview:${p[4]};--preview-bg:${p[5]}"><i>${state.settings.palette===k?icon("check"):""}</i></span><span>${k[0].toUpperCase()+k.slice(1)}</span></button>`).join("")}</div></div><div class="settings-section"><div class="eyebrow">Привычки</div><div class="settings-group">${settingRow("manage","Управление привычками","list",active)}${settingRow("archiveview","Архив","archive",archived)}</div></div><div class="settings-section"><div class="eyebrow">Данные</div><div class="settings-group">${settingRow("export","Создать резервную копию","download")}${settingRow("importpick","Восстановить из копии","upload")}</div><input id="import" type="file" accept="application/json,.json" hidden><p class="notice settings-note">Данные хранятся на устройстве. Сохраняйте резервную копию.</p></div><div class="settings-footer"><div class="brand">core<i>.</i></div><span class="muted">Версия 1.4</span></div>`);
+  show(`<h2>Настройки</h2><div class="settings-section"><div class="eyebrow">Оформление</div><div class="palette-grid">${Object.entries(palettes).map(([k,p])=>`<button class="palette-choice ${state.settings.palette===k?"active":""}" data-action="palette:${k}" aria-pressed="${state.settings.palette===k}"><span class="palette-preview" style="--preview:${p[4]};--preview-bg:${p[5]}"><i>${state.settings.palette===k?icon("check"):""}</i></span><span>${k[0].toUpperCase()+k.slice(1)}</span></button>`).join("")}</div></div><div class="settings-section"><div class="eyebrow">Привычки</div><div class="settings-group">${settingRow("manage","Управление привычками","list",active)}${settingRow("archiveview","Архив","archive",archived)}</div></div><div class="settings-section"><div class="eyebrow">Данные</div><div class="settings-group">${settingRow("export","Создать резервную копию","download")}${settingRow("importpick","Восстановить из копии","upload")}</div><input id="import" type="file" accept="application/json,.json" hidden><p class="notice settings-note">Данные хранятся на устройстве. Сохраняйте резервную копию.</p></div><div class="settings-footer"><div class="brand">core<i>.</i></div><span class="muted">Версия 1.5 RC1</span></div>`);
   $("#import").onchange=async e=>{
     try {
       const file=e.target.files[0]; if(!file)return;
@@ -466,7 +471,7 @@ document.addEventListener("click", (e) => {
       break;
     case "importconfirm":
       if(pendingImport && C.valid(pendingImport)){
-        state=pendingImport; pendingImport=null; filter="all"; save(); close(); render(); toast("Данные восстановлены");
+        state=pendingImport; pendingImport=null; filter="all"; save().then(ok=>{if(ok)toast("Данные восстановлены");}); close(); render();
       }
       break;
     case "group":
@@ -521,6 +526,7 @@ document.addEventListener("click", (e) => {
     case "archiveconfirm":
       if (h) {
         h.archived = C.today();
+        h.archiveInclusive = true;
         save();
         render();
         manageHabits(true);
@@ -529,8 +535,9 @@ document.addEventListener("click", (e) => {
     case "restore":
       if (h) {
         if (h.archived && h.archived < C.today())
-          (h.pauses ??= []).push({from: h.archived, to: C.today()});
+          (h.pauses ??= []).push({from: h.archiveInclusive ? C.add(h.archived,1) : h.archived, to: C.today()});
         delete h.archived;
+        delete h.archiveInclusive;
         save();
         manageHabits(true);
         render();
@@ -595,6 +602,7 @@ async function setupUpdates() {
       if (!reloadPending || modal.open || document.visibilityState !== "visible") return;
       reloadPending = false;
       await saveQueue;
+      if(saveFailed || storageBlocked){reloadPending=true;return;}
       if (modal.open || document.visibilityState !== "visible") { reloadPending = true; return; }
       location.reload();
     }
@@ -620,7 +628,12 @@ async function setupUpdates() {
     db = await openDB();
     const saved = await readDB();
     if (saved && C.valid(saved)) state = saved;
-    else if (saved) toast("Не удалось прочитать данные");
+    else if (saved) {
+      storageBlocked=true;
+      app.innerHTML = `<div class="empty">Данные не прошли проверку. Они не изменены. Сохраните исходную копию для восстановления.<button id="recover-raw" class="primary full detail">Скачать исходные данные</button></div>`;
+      $("#recover-raw").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(saved,null,2)],{type:"application/json"}));const link=document.createElement("a");link.href=url;link.download="CORE-recovery.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+      return;
+    }
     render();
     if ("serviceWorker" in navigator) setupUpdates();
   } catch (e) {
