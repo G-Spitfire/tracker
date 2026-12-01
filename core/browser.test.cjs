@@ -71,6 +71,26 @@ const assert = require('node:assert/strict');
  assert.equal(await p.locator('.habitname').count(),0);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.deepEqual(errors,[]);
+ // Rich deterministic fixture, isolated from the user's data.
+ await p.evaluate(()=>{
+ const C=Core,now=C.today(),from=C.add(now,-92);
+ const spec=[["Английский","check","days",1,5],["Тренировки","check","weekly",1,4],["Кардио","duration","weekly",100,2],["Чтение","count","daily",20,7],["Сон","check","daily",1,7],["Осанка","duration","days",10,5],["Прогулка","check","weekly",1,3],["Профессиональная литература и конспектирование","count","weekly",100,3]];
+ state.habits=spec.map(([name,type,schedule,goal,frequency],i)=>({id:"fixture-"+i,name,type,unit:type==="count"?"стр.":"",icon:["brain","body","time","book","star","leaf","check","book"][i],color:i%5,versions:[{from,type,unit:type==="count"?"стр.":"",goal:schedule==="weekly"?1:goal,step:1,schedule,days:[0,1,2,3,4],frequency,...(schedule==="weekly"?{weeklyTarget:type==="check"?frequency:goal}:{})}]}));
+ state.logs={};
+ for(const [i,h] of state.habits.entries()){state.logs[h.id]={};for(const [j,d] of C.range(from,93).entries()){if((i*3+j*7+Math.floor(j/7))%11<3)continue;if(!C.active(h,d))continue;const v=C.config(h,d);if(v.schedule!=="weekly"&&!C.scheduled(h,d))continue;state.logs[h.id][d]=h.type==="check"?1:h.type==="count"?5+(j%5)*5:5+(j%6)*5;}}
+ if(!C.valid(state))throw Error("invalid fixture");render();
+ });
+ await click('progress');
+ for(const n of [7,30,90]){
+ await click('period:'+n);assert.equal(await p.locator('.analytics-habit').count(),8);
+ assert.ok(await p.locator('.analytics-bars').count()>=8);
+ assert.ok(await p.locator('.analytics-track i[style*="visibility:visible"]').count()>0);
+ await layout('rich-'+n);
+ }
+ await p.locator('.analytics-habit').last().click();await layout('rich-detail');await click('close');
+ await p.evaluate(()=>{state.habits=[];state.logs={};render();});await layout('empty-90');
+ assert.equal(await p.locator('.analytics-empty').count(),1);
+ assert.deepEqual(errors,[]);
  await ctx.close();
  console.log('Browser smoke passed: '+width+'px');
  }
