@@ -92,7 +92,7 @@ let state = {
   db,
   saveQueue = Promise.resolve(),
   lastToday = C.today(),
-  saveFailed = false, storageBlocked = false;
+  saveFailed = false, storageBlocked = false, pendingWrites = 0;
 const id = () =>
   crypto.randomUUID?.() ||
   Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -115,6 +115,8 @@ function save() {
   if(storageBlocked)return Promise.resolve(false);
   const copy = JSON.parse(JSON.stringify(state));
   if(!C.valid(copy)){saveFailed=true;toast("Данные не прошли проверку. Сохраните резервную копию.");return Promise.resolve(false);}
+  pendingWrites++;
+  document.documentElement.dataset.saveStatus="pending";
   saveQueue = saveQueue
     .catch(() => {})
     .then(
@@ -132,9 +134,10 @@ function save() {
       toast("Ошибка сохранения. Экспортируйте резервную копию.");
       console.error(e);
       return false;
-    });
+    }).finally(()=>{pendingWrites--;if(!pendingWrites)document.documentElement.dataset.saveStatus=saveFailed?"error":"saved";});
   return saveQueue;
 }
+window.addEventListener("beforeunload",e=>{if(pendingWrites||saveFailed){e.preventDefault();e.returnValue="";}});
 function toast(t) {
   const e = $("#toast");
   e.textContent = t;
@@ -447,7 +450,7 @@ function settingRow(action,label,glyph,meta="") {
 function settings() {
   sheetReturn=null;
   const active=state.habits.filter(h=>!h.archived).length, archived=state.habits.length-active;
-  show(`<h2>Настройки</h2><div class="settings-section"><div class="eyebrow">Оформление</div><div class="palette-grid">${Object.entries(palettes).map(([k,p])=>`<button class="palette-choice ${state.settings.palette===k?"active":""}" data-action="palette:${k}" aria-pressed="${state.settings.palette===k}"><span class="palette-preview" style="--preview:${p[4]};--preview-bg:${p[5]}"><i>${state.settings.palette===k?icon("check"):""}</i></span><span>${k[0].toUpperCase()+k.slice(1)}</span></button>`).join("")}</div></div><div class="settings-section"><div class="eyebrow">Привычки</div><div class="settings-group">${settingRow("manage","Управление привычками","list",active)}${settingRow("archiveview","Архив","archive",archived)}</div></div><div class="settings-section"><div class="eyebrow">Данные</div><div class="settings-group">${settingRow("export","Создать резервную копию","download")}${settingRow("importpick","Восстановить из копии","upload")}</div><input id="import" type="file" accept="application/json,.json" hidden><p class="notice settings-note">Данные хранятся на устройстве. Сохраняйте резервную копию.</p></div><div class="settings-footer"><div class="brand">core<i>.</i></div><span class="muted">Версия 1.5 RC4</span></div>`);
+  show(`<h2>Настройки</h2><div class="settings-section"><div class="eyebrow">Оформление</div><div class="palette-grid">${Object.entries(palettes).map(([k,p])=>`<button class="palette-choice ${state.settings.palette===k?"active":""}" data-action="palette:${k}" aria-pressed="${state.settings.palette===k}"><span class="palette-preview" style="--preview:${p[4]};--preview-bg:${p[5]}"><i>${state.settings.palette===k?icon("check"):""}</i></span><span>${k[0].toUpperCase()+k.slice(1)}</span></button>`).join("")}</div></div><div class="settings-section"><div class="eyebrow">Привычки</div><div class="settings-group">${settingRow("manage","Управление привычками","list",active)}${settingRow("archiveview","Архив","archive",archived)}</div></div><div class="settings-section"><div class="eyebrow">Данные</div><div class="settings-group">${settingRow("export","Создать резервную копию","download")}${settingRow("importpick","Восстановить из копии","upload")}</div><input id="import" type="file" accept="application/json,.json" hidden><p class="notice settings-note">Данные хранятся на устройстве. Сохраняйте резервную копию.</p></div><div class="settings-footer"><div class="brand">core<i>.</i></div><span class="muted">Версия 1.5 RC5</span></div>`);
   $("#import").onchange=async e=>{
     try {
       const file=e.target.files[0]; if(!file)return;

@@ -21,6 +21,7 @@ const assert = require('node:assert/strict');
  const inc=p.locator('[data-action^="inc:"]').first();
  await inc.click();
  assert.match(await p.locator('.habitname').first().innerText(),/5 мин/);
+ await p.waitForFunction(()=>document.documentElement.dataset.saveStatus==="saved");
  await p.reload();
  await p.locator('.habitname').filter({hasText:'Test cardio'}).waitFor();
  assert.match(await p.locator('.habitname').first().innerText(),/5 мин/);
