@@ -102,15 +102,15 @@ test('home: daily change compares cumulative quarter averages', () => {
     {name:'B',grades:[{value:3,date:'2026-11-10'},{value:5,date:'2026-11-19'}]}
   ];
   const html=vm.runInContext('home()',c);
-  assert.ok(html.includes('<strong class="stat-value"><span style="color:var(--grade-ink-5,var(--grade-5))">↑</span> +0,50</strong>'), 'daily delta should be +0.50');
-  assert.ok(html.includes('За сегодня'));
+  assert.match(html,/Заряд успеваемости/); assert.match(html,/>75%<\/span>/);
+  assert.ok(html.includes('За четверть'));
 });
 test('home: daily change is unavailable without a baseline', () => {
   const c=setup();
-  c.kids[0].subjects=[{name:'A',grades:[{value:5,date:'2026-11-19'}]}];
+  c.kids[0].subjects=[];
   const html=vm.runInContext('home()',c);
-  assert.ok(html.includes('<strong class="stat-value">—</strong>'), 'no baseline shows dash');
-  assert.ok(html.includes('Нет данных'));
+  assert.equal(vm.runInContext('achievementCharge([])',c),null);
+  assert.ok(html.includes('Нет оценок'));
 });
 
 test('homework: scheduled day without assignments shows neutral empty state', () => {
@@ -146,7 +146,7 @@ test('homework: missing schedule does not falsely celebrate a free day', () => {
 
 test('home: neutral daily change has no arrow',()=>{
  const c=setup();c.kids[0].subjects=[{name:'A',grades:[{value:4,date:'2026-11-10'},{value:4,date:'2026-11-19'}]}];
- assert.match(vm.runInContext('home()',c),/Динамика<\/span>.*?<strong class="stat-value">0,00<\/strong>/s);
+ assert.equal(vm.runInContext('achievementCharge([{value:5},{value:2,type:"Контрольная работа"}])',c),25);
 });
 
 test('teacher remarks: deduplicated, separate from numerical analytics and linked to lesson',()=>{
@@ -187,3 +187,5 @@ test('weekly chart: five days, lesson-time order, remarks, quarter bounds and em
 
 test('KPI selection: six unique slots, independent profiles and reset',()=>{const c=setup();const run=x=>vm.runInContext(x,c);assert.equal(run('selectedKpis().length'),6);run("saveKpis(['good','tests','forecast5','weak','weekstar','vacation'])");assert.equal(run('selectedKpis()[0]'),'good');c.state.child=1;assert.equal(run('selectedKpis()[0]'),'average');c.state.child=0;run("saveKpis(['good','good','tests','weak','weekstar','vacation'])");assert.equal(run('selectedKpis()[0]'),'average');run('saveKpis(defaultKpis())');assert.equal(run('selectedKpis().join(",")'),'average,trend,star,alert,flame,homework')});
 test('vacation countdown follows quarter boundaries',()=>{const c=setup();assert.equal(vm.runInContext("vacationInfo('2026-10-23').value",c),'1');assert.equal(vm.runInContext("vacationInfo('2026-10-24').value",c),'Каникулы!');assert.equal(vm.runInContext("vacationInfo('2026-11-01').value",c),'61');});
+
+test('weighted achievement charge',()=>{const c=setup();const run=x=>vm.runInContext(x,c);assert.equal(run('achievementCharge([{value:5,type:"Контрольная работа"},{value:3,type:"Тест"},{value:4}])'),67);assert.equal(run('achievementCharge([{value:2}])'),0);assert.equal(run('achievementCharge([{value:5}])'),100);});
