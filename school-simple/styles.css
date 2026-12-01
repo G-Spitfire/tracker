@@ -498,3 +498,9 @@ body.is-profile .profile-settings .profile-footer{margin:0;padding:6px 0;font-si
 .kpi-reset{min-height:44px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px}
 
 body.profile-subpage .head #profile{order:-1}body.profile-subpage .head .head-title{flex:1}body.profile-subpage .head .brand-mark{display:none}
+
+/* Compact palette selectors */
+.theme-choice,.theme-choice.active{background:transparent;border:0;box-shadow:none;gap:7px;min-height:64px}
+.theme-swatch{position:relative;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:linear-gradient(135deg,#F5F5F7 50%,#C5C5CE 50%)}
+.theme-choice.active .theme-swatch::after{content:'';position:absolute;inset:-5px;border:1.5px solid var(--fg);border-radius:50%}
+.child-avatar{border-radius:50%;object-fit:cover}

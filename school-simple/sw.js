@@ -1,9 +1,9 @@
-const CACHE_NAME = "school-shell-v1.33.74-profile";
+const CACHE_NAME = "school-shell-v1.33.75-profile";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=1.33.74",
-  "./themes.css?v=1.33.74",
+  "./styles.css?v=1.33.75",
+  "./themes.css?v=1.33.75",
   "./analytics.js",
   "./manifest.webmanifest",
   "./version.json",
@@ -12,6 +12,8 @@ const SHELL = [
   "./icon-192.png",
   "./icon-512.png",
   "./brand-mark.svg",
+  "./matvey-avatar.webp",
+  "./polina-avatar.webp",
   "./school-sync-client.js",
   "./assets/icons.js",
   "./icons.html",
