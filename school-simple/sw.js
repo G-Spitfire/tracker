@@ -12,6 +12,8 @@ const SHELL = [
   "./icon-192.png",
   "./icon-512.png",
   "./brand-mark.svg",
+  "./matvey-avatar.webp",
+  "./polina-avatar.webp",
   "./school-sync-client.js",
   "./assets/icons.js",
   "./icons.html",
