@@ -764,3 +764,20 @@ dialog.closing::backdrop { animation:core-fade-out .18s ease-in both; }
 @keyframes core-sheet-out { to { opacity:0; transform:translateY(24px); } }
 @keyframes core-fade-out { to { opacity:0; } }
 @media(prefers-reduced-motion:reduce){dialog,dialog::backdrop{animation:none!important;}}
+
+/* CORE 1.4: progressive disclosure and direct selection */
+.habit-form .form-choices,.symbol-picker,.color-picker{display:flex;gap:5px}
+.habit-form .form-choices label,.symbol-picker label,.color-picker label{position:relative;flex:1;min-width:0;margin:0}
+.habit-form input[type=radio]{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.form-choices span,.symbol-picker span,.color-picker span{display:grid;place-items:center;min-height:44px;background:var(--bg);border-radius:11px;color:var(--muted);font-size:12px;text-align:center;padding:4px}
+.form-choices input:checked+span,.symbol-picker input:checked+span{background:var(--accent);color:white}
+.form-choices input:focus-visible+span,.symbol-picker input:focus-visible+span,.color-picker input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.form-extra{margin-top:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.form-extra summary{padding:14px 0;cursor:pointer;font-size:14px;font-weight:600;color:var(--accent)}
+.form-extra[open]{padding-bottom:12px}
+.symbol-picker{display:grid;grid-template-columns:repeat(4,1fr)}
+.color-picker span{background:var(--choice-color);color:white}
+.color-picker svg{opacity:0;width:18px;height:18px}
+.color-picker input:checked+span svg{opacity:1}
+.habit-destructive{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.habit-destructive button{font-size:13px}

@@ -119,6 +119,8 @@
       for (const v of h.versions) {
         if (
           !v || !validDate(v.from) || v.from <= previous ||
+          (v.type !== undefined && !["check","count","duration"].includes(v.type)) ||
+          (v.unit !== undefined && typeof v.unit !== "string") ||
           !Number.isFinite(v.goal) ||
           v.goal <= 0 ||
           !Number.isFinite(v.step) ||

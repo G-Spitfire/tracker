@@ -156,6 +156,8 @@ function theme() {
 }
 const fmt = (d, opts) => C.parse(d).toLocaleDateString("ru-RU", opts);
 const short = (d) => fmt(d, { day: "numeric", month: "short" });
+const kind = (h,d) => C.config(h,d)?.type || h.type;
+const measure = (h,d) => ({type:kind(h,d),unit:C.config(h,d)?.unit ?? h.unit});
 const unit = (h, v) =>
   h.type === "duration"
     ? `${v} мин`
@@ -173,7 +175,7 @@ function setValue(h, d, n) {
   if (!Number.isFinite(v) || v < 0) return;
   state.logs[h.id] ??= {};
   state.logs[h.id][d] =
-    h.type === "check" ? Number(v > 0) : Math.round(v * 100) / 100;
+    kind(h,d) === "check" ? Number(v > 0) : Math.round(v * 100) / 100;
   save();
   render();
 }
@@ -270,7 +272,7 @@ function habitRow(h, d, w = false) {
     n = C.val(state, h, d),
     done = C.complete(state, h, d),
     wk = w ? C.weekly(state, h, d) : null;
-  return `<div class="habit ${done?"is-done":""}"><div class="glyph" style="color:${colors[h.color] || "var(--accent)"}">${icon(h.icon)}</div><button class="habitname" data-action="entry:${h.id}"><strong>${esc(h.name)}</strong><small>${w ? `${wk.count} из ${wk.goal} за неделю${h.type === "check" ? "" : " · "}` : ""}${h.type === "check" ? (w ? "" : (done ? "Выполнено" : v.schedule==="days"?v.days.map(i=>["Пн","Вт","Ср","Чт","Пт","Сб","Вс"][i]).join(" · "):"Ежедневно")) : `${esc(unit(h, n))} / ${esc(unit(h, v.goal))}`}</small>${w ? `<div class="weekly-progress" aria-hidden="true">${Array.from({length:wk.goal},(_,i)=>`<i class="${i<wk.count?"filled":""}"></i>`).join("")}</div>` : ""}${h.type !== "check" ? `<div class="progress"><i style="width:${Math.min(100, (n / v.goal) * 100)}%"></i></div>` : ""}</button>${h.type === "check" ? btn("toggle:" + h.id, "Отметить " + h.name, `<span>${icon("check")}</span>`, "check " + (done ? "done" : "")) : btn("inc:" + h.id, "Добавить " + v.step, `+${v.step}${h.type === "duration" ? " м" : ""}`, "quick")}</div>`;
+  return `<div class="habit ${done?"is-done":""}"><div class="glyph" style="color:${colors[h.color] || "var(--accent)"}">${icon(h.icon)}</div><button class="habitname" data-action="entry:${h.id}"><strong>${esc(h.name)}</strong><small>${w ? `${wk.count} из ${wk.goal} за неделю${kind(h,d) === "check" ? "" : " · "}` : ""}${kind(h,d) === "check" ? (w ? "" : (done ? "Выполнено" : v.schedule==="days"?v.days.map(i=>["Пн","Вт","Ср","Чт","Пт","Сб","Вс"][i]).join(" · "):"Ежедневно")) : `${esc(unit(measure(h,d), n))} / ${esc(unit(measure(h,d), v.goal))}`}</small>${w ? `<div class="weekly-progress" aria-hidden="true">${Array.from({length:wk.goal},(_,i)=>`<i class="${i<wk.count?"filled":""}"></i>`).join("")}</div>` : ""}${kind(h,d) !== "check" ? `<div class="progress"><i style="width:${Math.min(100, (n / v.goal) * 100)}%"></i></div>` : ""}</button>${kind(h,d) === "check" ? btn("toggle:" + h.id, "Отметить " + h.name, `<span>${icon("check")}</span>`, "check " + (done ? "done" : "")) : btn("inc:" + h.id, "Добавить " + v.step, `+${v.step}${kind(h,d) === "duration" ? " м" : ""}`, "quick")}</div>`;
 }
 function progressView() {
   const now = C.today(),
@@ -314,10 +316,14 @@ function progressView() {
         ? `<div class="list">${hs
             .map((h) => {
               const a = C.stats(state, from, now, [h]);
-              const sum = Object.entries(state.logs[h.id] || {})
-                .filter(([d]) => d >= from && d <= now)
-                .reduce((n, [, v]) => n + v, 0);
-              return `<div class="habit"><div class="glyph" style="color:${colors[h.color] || "var(--accent)"}">${icon(h.icon)}</div><button class="habitname" data-action="filterhabit:${h.id}"><strong>${esc(h.name)}</strong><small>${esc(h.type === "duration" && sum >= 60 ? `${Math.floor(sum / 60)} ч ${sum % 60} мин` : unit(h, sum))}${h.archived ? " · архив" : ""}</small><div class="progress"><i style="width:${a.p || 0}%"></i></div></button><b>${score(a.p)}</b></div>`;
+              const amounts = new Map();
+              for(const [d,n] of Object.entries(state.logs[h.id]||{})){
+                if(d<from||d>now||!C.config(h,d))continue;
+                const m=measure(h,d), key=JSON.stringify(m);
+                amounts.set(key,(amounts.get(key)||0)+n);
+              }
+              const totals=[...amounts].map(([k,n])=>{const m=JSON.parse(k);return m.type==="duration"&&n>=60?`${Math.floor(n/60)} ч ${Math.round(n%60*100)/100} мин`:unit(m,n);}).join(" · ") || unit(measure(h,now),0);
+              return `<div class="habit"><div class="glyph" style="color:${colors[h.color] || "var(--accent)"}">${icon(h.icon)}</div><button class="habitname" data-action="filterhabit:${h.id}"><strong>${esc(h.name)}</strong><small>${esc(totals)}${h.archived ? " · архив" : ""}</small><div class="progress"><i style="width:${a.p || 0}%"></i></div></button><b>${score(a.p)}</b></div>`;
             })
             .join("")}</div>`
         : '<div class="empty">Здесь появятся ваши результаты.</div>'
@@ -352,87 +358,34 @@ function close(immediate=false) {
 modal.addEventListener("cancel",e=>{e.preventDefault();close();});
 modal.addEventListener("click",e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();}});
 function formHabit(h) {
-  const v = h
-    ? C.config(h, C.today())
-    : {
-        goal: 1,
-        step: 1,
-        schedule: "daily",
-        days: [0, 1, 2, 3, 4, 5, 6],
-        frequency: 2,
-      };
-  show(
-    `<h2>${h ? "Редактировать привычку" : "Новая привычка"}</h2><form id="habitform"><label>Название</label><input name="name" required maxlength="70" placeholder="Например, английский" autocomplete="off" value="${esc(h?.name)}"><label>Тип</label><select name="type" ${h ? "disabled" : ""}><option value="check">Галочка</option><option value="count" ${h?.type === "count" ? "selected" : ""}>Количество</option><option value="duration" ${h?.type === "duration" ? "selected" : ""}>Продолжительность (минуты)</option></select><div id="quantity"><div class="row"><div><label>Объём за день</label><input type="number" name="goal" min="0.01" step="0.01" value="${v.goal}"></div><div><label>Шаг добавления</label><input type="number" name="step" min="0.01" step="0.01" value="${v.step}"></div></div><div id="unit"><label>Единица измерения</label><input name="unit" maxlength="24" placeholder="страниц" value="${esc(h?.unit)}"></div></div><label>Периодичность</label><select name="schedule"><option value="daily">Каждый день</option><option value="days" ${v.schedule === "days" ? "selected" : ""}>Выбранные дни</option><option value="weekly" ${v.schedule === "weekly" ? "selected" : ""}>Любые дни недели</option></select><div id="days"><label>Дни недели</label><div class="dayspick">${["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((x, i) => `<label><input type="checkbox" name="days" value="${i}" ${v.days.includes(i) ? "checked" : ""}><span>${x}</span></label>`).join("")}</div></div><div id="freq"><label>Сколько дней в неделю</label><input type="number" min="1" max="7" name="frequency" value="${v.frequency}"></div><label>Категория (необязательно)</label><input name="category" maxlength="40" list="categories" value="${esc(h?.category)}" placeholder="Тело, развитие…"><datalist id="categories">${[...new Set(state.habits.map((h) => h.category).filter(Boolean))].map((x) => `<option value="${esc(x)}">`).join("")}</datalist><div class="row"><div><label>Иконка</label><select name="icon">${Object.entries(
-      {
-        star: "Звезда",
-        book: "Книга",
-        body: "Спорт",
-        time: "Время",
-        water: "Вода",
-        leaf: "Здоровье",
-        brain: "Развитие",
-        check: "Галочка",
-      },
-    )
-      .map(
-        ([k, n]) =>
-          `<option value="${k}" ${h?.icon === k ? "selected" : ""}>${n}</option>`,
-      )
-      .join(
-        "",
-      )}</select></div><div><label>Цвет</label><select name="color">${["Зелёный", "Песочный", "Синий", "Лавандовый", "Терракота"].map((x, i) => `<option value="${i}" ${h?.color === i ? "selected" : ""}>${x}</option>`).join("")}</select></div></div><div class="actions"><button type="button" class="secondary" data-action="close">Отмена</button><button class="primary" type="submit">Сохранить</button></div>${h ? `<button type="button" class="danger full" data-action="archive:${h.id}">В архив</button>` : ""}</form>`,
-  );
-  const f = $("#habitform");
-  function fields() {
-    const t = f.elements.type.value,
-      q = f.elements.schedule.value;
-    $("#quantity").hidden = t === "check";
-    $("#unit").hidden = t !== "count";
-    $("#days").hidden = q !== "days";
-    $("#freq").hidden = q !== "weekly";
+  const today=C.today();
+  const v=h?C.config(h,today):{goal:1,step:1,schedule:"daily",days:[0,1,2,3,4,5,6],frequency:2};
+  const original=h?measure(h,today):{type:"check",unit:""};
+  const types=[["check","Галочка"],["count","Количество"],["duration","Время"]];
+  const symbols={star:"Звезда",book:"Книга",body:"Спорт",time:"Время",water:"Вода",leaf:"Здоровье",brain:"Развитие",check:"Галочка"};
+  show(`<h2>${h?"Редактирование":"Новая привычка"}</h2><form id="habitform" class="habit-form"><label for="habit-name">Название</label><input id="habit-name" name="name" required maxlength="70" placeholder="Например, кардио" value="${esc(h?.name)}"><label>Как отслеживать</label><div class="form-choices">${types.map(([k,n])=>`<label><input type="radio" name="type" value="${k}" ${original.type===k?"checked":""}><span>${n}</span></label>`).join("")}</div><div id="quantity"><label for="habit-goal" id="goal-label">Цель за день</label><input id="habit-goal" name="goal" type="number" inputmode="decimal" min=".01" step=".01" value="${v.goal}"><div id="unit"><label>Единица измерения</label><input name="unit" maxlength="24" placeholder="страниц" value="${esc(original.unit)}"></div></div><label>Когда выполнять</label><div class="form-choices">${[["daily","Ежедневно"],["days","По дням"],["weekly","Гибко"]].map(([k,n])=>`<label><input type="radio" name="schedule" value="${k}" ${v.schedule===k?"checked":""}><span>${n}</span></label>`).join("")}</div><div id="days"><label>Дни недели</label><div class="dayspick">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map((x,i)=>`<label><input type="checkbox" name="days" value="${i}" ${v.days.includes(i)?"checked":""}><span>${x}</span></label>`).join("")}</div></div><div id="freq"><label>Дней в неделю</label><div class="form-choices frequency">${Array.from({length:7},(_,i)=>`<label><input type="radio" name="frequency" value="${i+1}" ${v.frequency===i+1?"checked":""}><span>${i+1}</span></label>`).join("")}</div></div><p id="type-note" class="notice" hidden>Новый тип применяется с сегодняшнего дня. Прошлая история сохраняется. Сегодняшняя запись будет сброшена при смене типа или единицы.</p><details class="form-extra"><summary>Дополнительные настройки</summary><div id="step-wrap"><label>Шаг быстрого добавления</label><input name="step" type="number" inputmode="decimal" min=".01" step=".01" value="${v.step}"></div><label>Категория</label><input name="category" maxlength="40" list="categories" value="${esc(h?.category)}" placeholder="Без категории"><datalist id="categories">${[...new Set(state.habits.map(h=>h.category).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join("")}</datalist><label>Иконка</label><div class="symbol-picker">${Object.entries(symbols).map(([k,n])=>`<label title="${n}"><input type="radio" name="icon" value="${k}" aria-label="${n}" ${(h?.icon||"star")===k?"checked":""}><span>${icon(k)}</span></label>`).join("")}</div><label>Цвет</label><div class="color-picker">${colors.map((color,i)=>`<label><input type="radio" name="color" value="${i}" aria-label="${["Зелёный","Песочный","Синий","Лавандовый","Терракота"][i]}" ${(h?.color??0)===i?"checked":""}><span style="--choice-color:${color}">${icon("check")}</span></label>`).join("")}</div></details><div class="actions"><button type="submit" class="primary full">Сохранить</button></div>${h?`<div class="habit-destructive"><button type="button" class="smallbutton" data-action="archive:${h.id}">В архив</button><button type="button" class="danger" data-action="deletehabit:${h.id}">Удалить привычку</button></div>`:""}</form>`);
+  const f=$("#habitform");
+  let lastType=original.type;
+  function fields(){
+    const t=f.elements.type.value,q=f.elements.schedule.value;
+    if(t!==lastType){f.elements.goal.value=t==="duration"?30:1;f.elements.step.value=t==="duration"?5:1;lastType=t;}
+    $("#quantity").hidden=t==="check";$("#step-wrap").hidden=t==="check";$("#unit").hidden=t!=="count";$("#days").hidden=q!=="days";$("#freq").hidden=q!=="weekly";
+    $("#goal-label").textContent=t==="duration"?"Минут за день":"Количество за день";
+    $("#type-note").hidden=!h||(t===original.type&&(t!=="count"||(f.elements.unit.value.trim()||"ед.")===(original.unit||"ед.")));
   }
-  f.onchange = fields;
-  fields();
-  f.onsubmit = (e) => {
-    e.preventDefault();
-    const fd = new FormData(f),
-      type = h?.type || fd.get("type"),
-      schedule = fd.get("schedule"),
-      days = fd.getAll("days").map(Number),
-      goal = type === "check" ? 1 : Number(fd.get("goal")),
-      step = type === "check" ? 1 : Number(fd.get("step"));
-    if (
-      !fd.get("name").trim() ||
-      !Number.isFinite(goal) || goal <= 0 ||
-      !Number.isFinite(step) || step <= 0 ||
-      (schedule === "days" && !days.length)
-    ) {
-      toast("Проверьте цель и расписание");
-      return;
-    }
-    const version = {
-      from: C.today(),
-      goal,
-      step,
-      schedule,
-      days,
-      frequency: Number(fd.get("frequency")) || 2,
-    };
-    const item = h || { id: id(), type, versions: [] };
-    Object.assign(item, {
-      name: fd.get("name").trim(),
-      unit: type === "count" ? fd.get("unit").trim() || "ед." : "",
-      category: fd.get("category").trim(),
-      icon: fd.get("icon"),
-      color: Number(fd.get("color")),
-    });
-    item.versions = item.versions
-      .filter((x) => x.from !== version.from)
-      .concat(version);
-    if (!h) state.habits.push(item);
-    save();
-    render();
-    if(sheetReturn==="manage")manageHabits(false);else close();
+  f.onchange=fields;fields();
+  f.onsubmit=e=>{
+    e.preventDefault();const fd=new FormData(f),type=fd.get("type"),schedule=fd.get("schedule"),days=fd.getAll("days").map(Number),goal=type==="check"?1:Number(fd.get("goal")),step=type==="check"?1:Number(fd.get("step")),unitName=type==="count"?fd.get("unit").trim()||"ед.":"";
+    if(!fd.get("name").trim()||!Number.isFinite(goal)||goal<=0||!Number.isFinite(step)||step<=0||(schedule==="days"&&!days.length)){toast("Проверьте цель и расписание");return;}
+    const changed=h&&(type!==original.type||(type==="count"&&unitName!==(original.unit||"ед.")));
+    if(changed&&C.val(state,h,today)>0&&!confirm("Тип или единица изменились. Сбросить сегодняшнюю запись? Прошлые дни сохранятся."))return;
+    const item=h||{id:id(),type,versions:[]};
+    if(h) item.versions=item.versions.map(x=>({...x,type:x.type||h.type,unit:x.unit??h.unit??""}));
+    Object.assign(item,{type,unit:unitName,name:fd.get("name").trim(),category:fd.get("category").trim(),icon:fd.get("icon")||"star",color:Number(fd.get("color"))});
+    item.versions=item.versions.filter(x=>x.from!==today).concat({from:today,type,unit:unitName,goal,step,schedule,days,frequency:Number(fd.get("frequency"))||2});
+    if(changed&&state.logs[item.id])delete state.logs[item.id][today];
+    if(!h)state.habits.push(item);
+    save();render();if(sheetReturn==="manage")manageHabits(false);else close();
   };
 }
 function entry(h) {
@@ -440,7 +393,7 @@ function entry(h) {
     v = C.config(h, d),
     n = C.val(state, h, d);
   show(
-    `<h2>${esc(h.name)}</h2><div class="muted">${short(d)} · Цель: ${esc(unit(h, v.goal))}</div>${h.type === "check" ? `<button class="primary full detail" data-action="toggleclose:${h.id}">${n ? "Снять отметку" : "Отметить выполнение"}</button>` : `<form id="entryform"><label>Результат ${h.type === "duration" ? "· минуты" : ""}</label><input name="value" type="number" min="0" step="0.01" required value="${n}"><div class="actions"><button type="button" class="secondary" data-action="close">Отмена</button><button class="primary">Сохранить</button></div></form>`}<button class="secondary full detail" data-action="edit:${h.id}">Настроить привычку</button>`,
+    `<h2>${esc(h.name)}</h2><div class="muted">${short(d)} · Цель: ${esc(unit(measure(h,d), v.goal))}</div>${kind(h,d) === "check" ? `<button class="primary full detail" data-action="toggleclose:${h.id}">${n ? "Снять отметку" : "Отметить выполнение"}</button>` : `<form id="entryform"><label>Результат ${kind(h,d) === "duration" ? "· минуты" : ""}</label><input name="value" type="number" min="0" step="0.01" required value="${n}"><div class="actions"><button type="button" class="secondary" data-action="close">Отмена</button><button class="primary">Сохранить</button></div></form>`}<button class="secondary full detail" data-action="edit:${h.id}">Настроить привычку</button>`,
   );
   if ($("#entryform"))
     $("#entryform").onsubmit = (e) => {
@@ -461,7 +414,7 @@ function settingRow(action,label,glyph,meta="") {
 function settings() {
   sheetReturn=null;
   const active=state.habits.filter(h=>!h.archived).length, archived=state.habits.length-active;
-  show(`<h2>Настройки</h2><div class="settings-section"><div class="eyebrow">Оформление</div><div class="palette-grid">${Object.entries(palettes).map(([k,p])=>`<button class="palette-choice ${state.settings.palette===k?"active":""}" data-action="palette:${k}" aria-pressed="${state.settings.palette===k}"><span class="palette-preview" style="--preview:${p[4]};--preview-bg:${p[5]}"><i>${state.settings.palette===k?icon("check"):""}</i></span><span>${k[0].toUpperCase()+k.slice(1)}</span></button>`).join("")}</div></div><div class="settings-section"><div class="eyebrow">Привычки</div><div class="settings-group">${settingRow("manage","Управление привычками","list",active)}${settingRow("archiveview","Архив","archive",archived)}</div></div><div class="settings-section"><div class="eyebrow">Данные</div><div class="settings-group">${settingRow("export","Создать резервную копию","download")}${settingRow("importpick","Восстановить из копии","upload")}</div><input id="import" type="file" accept="application/json,.json" hidden><p class="notice settings-note">Данные хранятся на устройстве. Сохраняйте резервную копию.</p></div><div class="settings-footer"><div class="brand">core<i>.</i></div><span class="muted">Версия 1.3</span></div>`);
+  show(`<h2>Настройки</h2><div class="settings-section"><div class="eyebrow">Оформление</div><div class="palette-grid">${Object.entries(palettes).map(([k,p])=>`<button class="palette-choice ${state.settings.palette===k?"active":""}" data-action="palette:${k}" aria-pressed="${state.settings.palette===k}"><span class="palette-preview" style="--preview:${p[4]};--preview-bg:${p[5]}"><i>${state.settings.palette===k?icon("check"):""}</i></span><span>${k[0].toUpperCase()+k.slice(1)}</span></button>`).join("")}</div></div><div class="settings-section"><div class="eyebrow">Привычки</div><div class="settings-group">${settingRow("manage","Управление привычками","list",active)}${settingRow("archiveview","Архив","archive",archived)}</div></div><div class="settings-section"><div class="eyebrow">Данные</div><div class="settings-group">${settingRow("export","Создать резервную копию","download")}${settingRow("importpick","Восстановить из копии","upload")}</div><input id="import" type="file" accept="application/json,.json" hidden><p class="notice settings-note">Данные хранятся на устройстве. Сохраняйте резервную копию.</p></div><div class="settings-footer"><div class="brand">core<i>.</i></div><span class="muted">Версия 1.4</span></div>`);
   $("#import").onchange=async e=>{
     try {
       const file=e.target.files[0]; if(!file)return;
@@ -475,7 +428,7 @@ function settings() {
 function manageHabits(archived=false){
   sheetReturn=archived?"archiveview":"manage";
   const hs=state.habits.filter(h=>!!h.archived===archived);
-  show(`<h2>${archived?"Архив":"Мои привычки"}</h2><div class="settings-group">${hs.map(h=>`<div class="manage-row"><span class="glyph" style="color:${colors[h.color]||"var(--accent)"}">${icon(h.icon)}</span><span class="manage-name">${esc(h.name)}</span>${btn((archived?"restore:":"edit:")+h.id,(archived?"Вернуть ":"Изменить ")+h.name,archived?"Вернуть":icon("right"),"smallbutton")}</div>`).join("")||`<div class="sheet-empty">${archived?"Архив пуст. Здесь сохраняются завершённые привычки.":"Пока нет привычек."}</div>`}</div>${archived?"":`<button class="primary full detail" data-action="new">Добавить привычку</button>`}`,true);
+  show(`<h2>${archived?"Архив":"Мои привычки"}</h2><div class="settings-group">${hs.map(h=>`<div class="manage-row"><span class="glyph" style="color:${colors[h.color]||"var(--accent)"}">${icon(h.icon)}</span><span class="manage-name">${esc(h.name)}</span>${btn((archived?"restore:":"edit:")+h.id,(archived?"Вернуть ":"Изменить ")+h.name,archived?"Вернуть":icon("right"),"smallbutton")}${archived?btn("deletehabit:"+h.id,"Удалить "+h.name,"Удалить","danger smallbutton"):""}</div>`).join("")||`<div class="sheet-empty">${archived?"Архив пуст. Здесь сохраняются завершённые привычки.":"Пока нет привычек."}</div>`}</div>${archived?"":`<button class="primary full detail" data-action="new">Добавить привычку</button>`}`,true);
 }
 function archiveConfirm(h){
   show(`<h2>В архив?</h2><p class="sheet-message">«${esc(h.name)}» исчезнет из активного списка. История сохранится, а привычку можно будет вернуть.</p><div class="actions"><button class="secondary" data-action="edit:${h.id}">Отмена</button><button class="primary destructive" data-action="archiveconfirm:${h.id}">В архив</button></div>`);
@@ -555,6 +508,12 @@ document.addEventListener("click", (e) => {
       break;
     case "edit":
       if (h) formHabit(h);
+      break;
+    case "deletehabit":
+      if(h)show(`<h2>Удалить привычку?</h2><p class="sheet-message">«${esc(h.name)}» и вся её история будут удалены без возможности восстановления, кроме ранее сохранённой резервной копии.</p><div class="actions"><button class="secondary" data-action="${h.archived?"archiveview":"edit:"+h.id}">Отмена</button><button class="primary destructive" data-action="deleteconfirm:${h.id}">Удалить</button></div>`);
+      break;
+    case "deleteconfirm":
+      if(h){state.habits=state.habits.filter(x=>x.id!==h.id);delete state.logs[h.id];if(filter==="h:"+h.id)filter="all";save();render();manageHabits(!!h.archived);toast("Привычка удалена");}
       break;
     case "archive":
       if(h) archiveConfirm(h);
