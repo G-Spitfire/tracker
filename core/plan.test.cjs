@@ -22,4 +22,9 @@ h=make("duration","daily");s=state(h,{[d]:120});near(C.dayProgress(s,d),1);near(
 h=make("check","days");s=state(h);assert.equal(C.dayProgress(s,sun),null);
 h=make("duration","weekly",{weeklyTarget:100});s=state(h,{[d]:20});const h2={...make("check","weekly",{weeklyTarget:4}),id:"y"};s.habits.push(h2);s.logs.y={[d]:1};near(C.weekProgress(s,d),.225);
 assert.equal(C.weekProgress(state(make("check","daily",{from:"2026-12-07"})),d),null);
+h=make("duration","weekly",{weeklyTarget:100});s=state(h,{[d]:20});near(C.periodProgress(s,d,sun),.2);
+near(C.periodProgress(s,d,tue),.7);
+h=make("duration","daily");s=state(h,{[d]:30,[tue]:60});near(C.periodProgress(s,d,tue),.75);
+assert.equal(C.periodProgress(s,"2026-11-01","2026-11-02"),null);
+console.log("Period analytics: 4 scenarios passed");
 console.log("CORE 1.6: "+count+" combinations + 7 edge scenarios passed");

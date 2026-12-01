@@ -135,6 +135,35 @@
     return weight?weighted/weight:null;
   }
   const weekProgress = (s,d,hs=s.habits) => mean(hs.map(h=>weekHabit(s,h,d)));
+  function periodHabit(s,h,from,to) {
+    let earned=0,weight=0;
+    for(let start=monday(from);start<=to;start=add(start,7)){
+      const groups=new Map();
+      for(const d of range(start,7)){
+        if(!active(h,d))continue;
+        const v=config(h,d);
+        if(v.schedule!=="weekly"&&!scheduled(h,d))continue;
+        if(!groups.has(v))groups.set(v,[]);
+        groups.get(v).push(d);
+      }
+      for(const [v,ds] of groups){
+        const inside=ds.filter(d=>d>=from&&d<=to);
+        if(!inside.length)continue;
+        if(v.schedule!=="weekly"){
+          earned+=inside.reduce((n,d)=>n+fraction(val(s,h,d),v.goal),0);
+          weight+=inside.length;
+        }else{
+          const check=(v.type||h.type)==="check";
+          const full=v.weeklyTarget!==undefined?(check?Math.min(ds.length,Math.ceil(v.weeklyTarget*ds.length/7)):v.weeklyTarget*ds.length/7):Math.min(v.frequency,ds.length);
+          const target=full*inside.length/ds.length;
+          const actual=inside.reduce((n,d)=>n+(v.weeklyTarget===undefined?Number(complete(s,h,d)):check?Math.min(1,val(s,h,d)):val(s,h,d)),0);
+          earned+=fraction(actual,target)*inside.length;weight+=inside.length;
+        }
+      }
+    }
+    return weight?earned/weight:null;
+  }
+  const periodProgress=(s,from,to,hs=s.habits)=>mean(hs.map(h=>periodHabit(s,h,from,to)));
   const record = x => !!x && typeof x === "object" && !Array.isArray(x);
   function valid(s) {
     if (
@@ -223,7 +252,7 @@
     pct,
     stats,
     valid,
-    fraction, mean, dayProgress, activeCount, weekHabit, weekProgress, weekAmount,
+    fraction, mean, dayProgress, activeCount, weekHabit, weekProgress, weekAmount, periodHabit, periodProgress,
   };
   if (typeof module !== "undefined") module.exports = g.Core;
 })(globalThis);

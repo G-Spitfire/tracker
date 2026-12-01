@@ -330,9 +330,12 @@ function progressView() {
         filter === "h:" + h.id ||
         filter === "c:" + h.category,
     ),
-    s = C.stats(state, from, now, hs),
-    old = C.stats(state, C.add(from, -period), C.add(from, -1), hs),
-    diff = s.p === null || old.p === null ? null : s.p - old.p;
+    p = planPct(C.periodProgress(state,from,now,hs)),
+    previous = planPct(C.periodProgress(state,C.add(from,-period),C.add(from,-1),hs)),
+    diff = p===null||previous===null?null:p-previous;
+  const points=C.range(from,period).map(d=>({d,p:planPct(C.periodProgress(state,from,d,hs))}));
+  const coords=points.map((x,i)=>({x:8+i*304/Math.max(1,points.length-1),y:x.p===null?null:94-x.p*.82}));
+  const line=coords.map((v,i)=>v.y===null?"":(i===0||coords[i-1].y===null?"M":"L")+v.x+" "+v.y).join(" ");
   const options = [
     '<option value="all">Все привычки</option>',
     ...state.habits.map(
@@ -351,18 +354,19 @@ function progressView() {
     );
   return (
     header("Прогресс") +
-    `<div class="segments">${[7, 30, 90].map((n) => btn("period:" + n, n + " дней", n + " дней", period === n ? "active" : "")).join("")}</div><select id="filter" aria-label="Фильтр статистики">${options}</select><div class="panel"><div class="eyebrow">Регулярность</div><div class="row"><div class="big">${score(s.p)}</div>${diff === null ? "" : `<span class="muted">${diff > 0 ? "+" : ""}${diff} п.п.</span>`}</div><details class="metric-help"><summary aria-label="Как считается регулярность">ⓘ Как считается</summary><p class="muted">Дневные планы за период и завершённые недели, воскресенье которых попадает в период. Текущая неделя учитывается отдельно.</p></details>${s.days.filter(x=>x.p!==null).length <= 1 && !s.actions ? `<div class="empty chart-empty">История только начинается. Отмечайте привычки, чтобы увидеть динамику.</div>` : `<div class="chart">${s.days.map((x) => `<button data-action="inspect:${x.d}" aria-label="${short(x.d)}: ${score(x.p)}" style="height:${x.p === null ? 0 : Math.max(2, x.p)}%;opacity:${x.p === null ? 0 : 1}"></button>`).join("")}</div><div class="row between muted"><span>${short(from)}</span><span>${short(now)}</span></div>`}${s.volumePct!==null?`<div class="muted">Объём дневного плана: ${s.volumePct}%</div>`:""}${s.weeklyTotal?`<div class="muted">Завершённые недельные планы: ${s.weeklyDone} из ${s.weeklyTotal}</div>`:""}<div class="row" style="margin-top:12px"><div class="metric"><span class="muted">Выполнено</span><b>${s.actions}</b></div><div class="metric"><span class="muted">Лучшая серия</span><b>${s.best} дн.</b></div></div><details class="metric-help"><summary aria-label="Как считается серия">ⓘ О серии</summary><p class="muted">Дни с выполнением всего дневного плана; дни отдыха не прерывают серию.</p></details></div><div class="panel activity-panel"><div class="row between"><h2>Активность</h2><span class="muted">${short(from)} — ${short(now)}</span></div><div class="heat-wrap"><div class="heat-labels">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(x=>`<span>${x}</span>`).join("")}</div><div class="heat ${period===90?"heat-long":""}">${heatDates
+    `<div class="segments">${[7, 30, 90].map((n) => btn("period:" + n, n + " дней", n + " дней", period === n ? "active" : "")).join("")}</div><select id="filter" aria-label="Фильтр статистики">${options}</select><div class="panel plan-panel"><div class="eyebrow">Выполнение плана</div><div class="row"><div class="big">${score(p)}</div>${diff===null?"":`<span class="muted">${diff>0?"+":""}${diff} п.п.</span>`}</div>${p===null?`<div class="empty chart-empty">Пока нет плана за этот период.</div>`:`<svg class="plan-line" viewBox="0 0 320 104" role="img" aria-label="Динамика выполнения плана за выбранный период"><path class="plan-grid" d="M8 12H312 M8 53H312 M8 94H312"/><path class="plan-path" d="${line}"/>${coords.filter(v=>v.y!==null).length===1?`<circle cx="${coords.find(v=>v.y!==null).x}" cy="${coords.find(v=>v.y!==null).y}" r="3" fill="var(--accent)"/>`:""}</svg><div class="row between muted"><span>${short(from)}</span><span>${short(now)}</span></div>`}<details class="metric-help"><summary aria-label="Как считается прогресс">ⓘ</summary><p>Средняя доля выполнения привычек. Для неполных недель цель учитывается пропорционально выбранным дням. График — накопительный прогресс с начала периода.</p></details></div><div class="panel activity-panel"><div class="row between"><h2>Активность</h2><span class="muted">${short(from)} — ${short(now)}</span></div><div class="heat-wrap"><div class="heat-labels">${["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].map(x=>`<span>${x}</span>`).join("")}</div><div class="heat ${period===90?"heat-long":""}">${heatDates
       .map((d) => {
-        const p = d < from || d > now ? null : ratio(C.activity(state, d, hs));
+        const available=hs.filter(h=>C.active(h,d)||C.val(state,h,d)>0).length;
+        const p = d < from || d > now || !available ? null : Math.round(C.activeCount(state,d,hs)/available*100);
         return `<button ${d < from || d > now ? "disabled" : ""} data-action="inspect:${d}" aria-label="${short(d)}: ${score(p)}" class="${d===now?"heat-today":""}" style="opacity:${d < from || d > now ? 0.15 : p === null ? 0.42 : 1};background:${p === null ? "var(--line)" : `color-mix(in srgb,var(--accent) ${p}%,var(--soft))`};color:${heatColor(p)}">${C.parse(d).getDate()}</button>`;
       })
       .join(
         "",
-      )}</div></div><div class="legend muted">Меньше ${[10, 35, 65, 100].map((p) => `<i style="background:color-mix(in srgb,var(--accent) ${p}%,var(--soft))"></i>`).join("")} Больше</div></div><div class="section"><h2>Мои результаты</h2></div>${
+      )}</div></div><div class="legend muted">Активность: меньше ${[10, 35, 65, 100].map((p) => `<i style="background:color-mix(in srgb,var(--accent) ${p}%,var(--soft))"></i>`).join("")} Больше</div></div><div class="section"><h2>Мои результаты</h2></div>${
       hs.length
         ? `<div class="list">${hs
             .map((h) => {
-              const a = C.stats(state, from, now, [h]);
+              const p = planPct(C.periodHabit(state,h,from,now));
               const amounts = new Map();
               for(const [d,n] of Object.entries(state.logs[h.id]||{})){
                 if(d<from||d>now||!C.config(h,d))continue;
@@ -370,7 +374,7 @@ function progressView() {
                 amounts.set(key,(amounts.get(key)||0)+n);
               }
               const totals=[...amounts].map(([k,n])=>{const m=JSON.parse(k);return m.type==="duration"&&n>=60?`${Math.floor(n/60)} ч ${Math.round(n%60*100)/100} мин`:unit(m,n);}).join(" · ") || unit(measure(h,now),0);
-              return `<div class="habit"><div class="glyph" style="color:${colors[h.color] || "var(--accent)"}">${icon(h.icon)}</div><button class="habitname" data-action="filterhabit:${h.id}"><strong>${esc(h.name)}</strong><small>${esc(totals)}${h.archived ? " · архив" : ""}</small><div class="progress"><i style="width:${a.p || 0}%"></i></div></button><b>${score(a.p)}</b></div>`;
+              return `<div class="habit"><div class="glyph" style="color:${colors[h.color] || "var(--accent)"}">${icon(h.icon)}</div><button class="habitname" data-action="filterhabit:${h.id}"><strong>${esc(h.name)}</strong><small>${esc(totals)}${h.archived ? " · архив" : ""}</small><div class="progress"><i style="width:${p || 0}%"></i></div></button><b>${score(p)}</b></div>`;
             })
             .join("")}</div>`
         : '<div class="empty">Здесь появятся ваши результаты.</div>'
@@ -471,7 +475,7 @@ function settingRow(action,label,glyph,meta="") {
 function settings() {
   sheetReturn=null;
   const active=state.habits.filter(h=>!h.archived).length, archived=state.habits.length-active;
-  show(`<h2>Настройки</h2><div class="settings-section"><div class="eyebrow">Оформление</div><div class="palette-grid">${Object.entries(palettes).map(([k,p])=>`<button class="palette-choice ${state.settings.palette===k?"active":""}" data-action="palette:${k}" aria-pressed="${state.settings.palette===k}"><span class="palette-preview" style="--preview:${p[4]};--preview-bg:${p[5]}"><i>${state.settings.palette===k?icon("check"):""}</i></span><span>${k[0].toUpperCase()+k.slice(1)}</span></button>`).join("")}</div></div><div class="settings-section"><div class="eyebrow">Привычки</div><div class="settings-group">${settingRow("manage","Управление привычками","list",active)}${settingRow("archiveview","Архив","archive",archived)}</div></div><div class="settings-section"><div class="eyebrow">Данные</div><div class="settings-group">${settingRow("export","Создать резервную копию","download")}${settingRow("importpick","Восстановить из копии","upload")}</div><input id="import" type="file" accept="application/json,.json" hidden><p class="notice settings-note">Данные хранятся на устройстве. Сохраняйте резервную копию.</p></div><div class="settings-footer"><div class="brand">core<i>.</i></div><span class="muted">Версия 1.6 RC1</span></div>`);
+  show(`<h2>Настройки</h2><div class="settings-section"><div class="eyebrow">Оформление</div><div class="palette-grid">${Object.entries(palettes).map(([k,p])=>`<button class="palette-choice ${state.settings.palette===k?"active":""}" data-action="palette:${k}" aria-pressed="${state.settings.palette===k}"><span class="palette-preview" style="--preview:${p[4]};--preview-bg:${p[5]}"><i>${state.settings.palette===k?icon("check"):""}</i></span><span>${k[0].toUpperCase()+k.slice(1)}</span></button>`).join("")}</div></div><div class="settings-section"><div class="eyebrow">Привычки</div><div class="settings-group">${settingRow("manage","Управление привычками","list",active)}${settingRow("archiveview","Архив","archive",archived)}</div></div><div class="settings-section"><div class="eyebrow">Данные</div><div class="settings-group">${settingRow("export","Создать резервную копию","download")}${settingRow("importpick","Восстановить из копии","upload")}</div><input id="import" type="file" accept="application/json,.json" hidden><p class="notice settings-note">Данные хранятся на устройстве. Сохраняйте резервную копию.</p></div><div class="settings-footer"><div class="brand">core<i>.</i></div><span class="muted">Версия 1.6 RC2</span></div>`);
   $("#import").onchange=async e=>{
     try {
       const file=e.target.files[0]; if(!file)return;
