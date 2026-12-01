@@ -684,9 +684,6 @@ dialog.closing::backdrop { animation:core-fade-out .18s ease-in both; }
 .form-choices span,.symbol-picker span,.color-picker span{display:grid;place-items:center;min-height:44px;background:var(--bg);border-radius:11px;color:var(--muted);font-size:12px;text-align:center;padding:4px}
 .form-choices input:checked+span,.symbol-picker input:checked+span{background:var(--accent);color:white}
 .form-choices input:focus-visible+span,.symbol-picker input:focus-visible+span,.color-picker input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
-.form-extra{margin-top:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.form-extra summary{padding:14px 0;cursor:pointer;font-size:14px;font-weight:600;color:var(--accent)}
-.form-extra[open]{padding-bottom:12px}
 .symbol-picker{display:grid;grid-template-columns:repeat(4,1fr)}
 .color-picker span{background:var(--choice-color);color:white}
 .color-picker svg{opacity:0;width:18px;height:18px}
@@ -717,3 +714,5 @@ dialog input:not([type=checkbox]),dialog select { border-radius:var(--control-ra
 
 /* 90-day heatmap only: weeks in columns, weekdays in rows. */
 .heat-wrap-long{display:grid;grid-template-columns:24px minmax(0,1fr);gap:7px;align-items:stretch}.heat-wrap-long .heat-labels{grid-template-columns:1fr;grid-template-rows:repeat(7,1fr);margin:0;text-align:left;gap:3px;font-size:10px}.heat-wrap-long .heat-long{grid-template-columns:none;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;gap:3px}.heat-wrap-long .heat-long button{min-height:0;height:18px;border-radius:3px;padding:0;aspect-ratio:auto}.heat-wrap-long .heat-long button:focus-visible{outline-offset:1px}.heat-wrap-long .heat-today{box-shadow:inset 0 0 0 2px var(--accent)}
+
+.form-appearance{margin-top:16px;border-top:1px solid var(--line);padding-top:2px}
