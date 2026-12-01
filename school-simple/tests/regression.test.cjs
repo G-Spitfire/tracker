@@ -32,6 +32,10 @@ function setup(extra = {}) {
     escapeHTML: s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'),
     ...extra
   };
+  const settings={};
+  context.readStoredJSON=(key,fallback)=>settings[key]??fallback;
+  context.saveSetting=(key,value)=>{settings[key]=JSON.parse(value)};
+  context.offset=n=>{const d=new Date(context.TODAY);d.setDate(d.getDate()+n);return context.iso(d)};
   context.quarterRange = q => context.SCHOOL_QUARTERS[Number(q)-1];
   context.gradeData = () => context.kids[context.state.child].subjects.flatMap(s => s.grades).filter(g => context.inQuarter(g.date));
   context.score = () => context.mean(context.kids[context.state.child].subjects.map(s => s.grades.filter(g => context.inQuarter(g.date))).filter(a => a.length).map(a => context.mean(a.map(g => g.value))));
@@ -60,13 +64,15 @@ test('home: no-grade school day counts towards streak', () => {
   const html = vm.runInContext('home()',c);
   assert.match(html, /Без двоек<\/span>.*?<strong class="stat-value">2<\/strong>/s, 'Today is not yet a completed school day');
 });
-test('holiday: December calendar, Russian plurals, annual reset and third tile only',()=>{
+test('holiday: December calendar, Russian plurals, annual reset and explicit selection',()=>{
   for(const [month,day,expected,word] of [[10,30,null,null],[11,1,30,'дней'],[11,15,16,'дней'],[11,19,12,'дней'],[11,27,4,'дня'],[11,30,1,'день'],[11,31,0,'дней'],[0,1,null,null]]){
     const c=setup({TODAY:new Date(2027,month,day,12)});
     const info=vm.runInContext('holidayInfo()',c);
+    assert.match(vm.runInContext('home()',c),/Доля пятёрок/);
+    vm.runInContext("saveKpis(['average','trend','holiday','alert','flame','homework'])",c);
     const html=vm.runInContext('home()',c);
     assert.equal((html.match(/class="stat-tile(?: holiday-ice)?"/g)||[]).length,6);
-    if(expected===null){assert.equal(info,null);assert.match(html,/Доля пятёрок/);assert.doesNotMatch(html,/holiday-ice/);}
+    if(expected===null){assert.equal(info,null);assert.match(html,/Не сезон/);assert.doesNotMatch(html,/holiday-ice/);}
     else {assert.equal(info.days,expected);assert.equal(info.word,word);assert.doesNotMatch(html,/Доля пятёрок/);assert.match(html,expected===0?/Новый год сегодня!/:new RegExp('>'+expected+'</strong>.*?'+word+(word==='день'?' остался':' осталось')));}
   }
 });
@@ -178,3 +184,6 @@ test('weekly chart: five days, lesson-time order, remarks, quarter bounds and em
  assert.doesNotMatch(vm.runInContext('weeklyChart()',c),/class="mark weekly-brick/);
  c.state.gradeWeek='2026-10-01';assert.equal(vm.runInContext('gradeWeek().date',c),'2026-10-26');
 });
+
+test('KPI selection: six unique slots, independent profiles and reset',()=>{const c=setup();const run=x=>vm.runInContext(x,c);assert.equal(run('selectedKpis().length'),6);run("saveKpis(['good','tests','forecast5','weak','weekstar','vacation'])");assert.equal(run('selectedKpis()[0]'),'good');c.state.child=1;assert.equal(run('selectedKpis()[0]'),'average');c.state.child=0;run("saveKpis(['good','good','tests','weak','weekstar','vacation'])");assert.equal(run('selectedKpis()[0]'),'average');run('saveKpis(defaultKpis())');assert.equal(run('selectedKpis().join(",")'),'average,trend,star,alert,flame,homework')});
+test('vacation countdown follows quarter boundaries',()=>{const c=setup();assert.equal(vm.runInContext("vacationInfo('2026-10-23').value",c),'1');assert.equal(vm.runInContext("vacationInfo('2026-10-24').value",c),'Каникулы!');assert.equal(vm.runInContext("vacationInfo('2026-11-01').value",c),'61');});
