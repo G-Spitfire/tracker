@@ -38,9 +38,9 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
     }
     console.log('PASS',width,height,theme,geometry);
    }
-   await page.locator('#profile').click();await page.locator('[data-action=child][data-value="1"]').click();await page.locator('[data-action=motion]').click();await page.locator('#profile').click();
+   await page.locator('#profile').click();await page.locator('[data-action=child][data-value="1"]').click();await page.locator('[data-action=motion-kpi]').click();await page.locator('#profile').click();
    assert.equal(await page.locator('#title').innerText(),'Ученик');assert.equal(await page.locator('.holiday-ice').count(),1);assert.equal(await page.locator('.holiday-ice').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
-   await page.locator('#profile').click();await page.locator('[data-action=motion]').click();await page.locator('#profile').click();await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.holiday-ice').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
+   await page.locator('#profile').click();await page.locator('[data-action=motion-kpi]').click();await page.locator('#profile').click();await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.holiday-ice').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
    assert.deepEqual(errors,[]);await context.close();
   }
  }finally{await browser.close()}
