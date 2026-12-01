@@ -68,7 +68,10 @@ test('holiday: December calendar, Russian plurals, annual reset and explicit sel
   for(const [month,day,expected,word] of [[10,30,null,null],[11,1,30,'дней'],[11,15,16,'дней'],[11,19,12,'дней'],[11,27,4,'дня'],[11,30,1,'день'],[11,31,0,'дней'],[0,1,null,null]]){
     const c=setup({TODAY:new Date(2027,month,day,12)});
     const info=vm.runInContext('holidayInfo()',c);
-    assert.match(vm.runInContext('home()',c),/Доля пятёрок/);
+    const defaultHome=vm.runInContext('home()',c);
+    assert.match(defaultHome,/Доля пятёрок/);
+    assert.doesNotMatch(defaultHome,/До Нового года|Новый год сегодня!|holiday-ice/);
+    assert.equal((defaultHome.match(/class="stat-tile"/g)||[]).length,6);
     vm.runInContext("saveKpis(['average','trend','holiday','alert','flame','homework'])",c);
     const html=vm.runInContext('home()',c);
     assert.equal((html.match(/class="stat-tile(?: holiday-ice)?"/g)||[]).length,6);
