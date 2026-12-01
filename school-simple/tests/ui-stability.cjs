@@ -11,7 +11,7 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
  const browser=await chromium.launch({headless:true});
  try{
   for(const width of sizes){
-   const context=await browser.newContext({viewport:{width,height:width===320?568:844},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
+   const context=await browser.newContext({viewport:{width,height:width===320?568:width===375?667:844},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
    const page=await context.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/school-sync-client.js',route=>route.fulfill({contentType:'application/javascript',body:'window.SchoolSync={readCached:async()=>({data:'+JSON.stringify(diary)+'}),sync:async()=>({source:"network",data:'+JSON.stringify(diary)+'})};'}));
@@ -33,6 +33,10 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
     const geometry=await page.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,navHeight:document.querySelector('#nav').getBoundingClientRect().height}));
     check(width+' '+tab+' no horizontal overflow',geometry.scrollWidth<=geometry.viewport+1,JSON.stringify(geometry));
    }
+   await page.locator('[data-action="tab"][data-value="home"]').click();
+   await page.waitForTimeout(1000);
+   const chargeGeometry=await page.evaluate(()=>{const el=document.querySelector('[data-charge]');if(!el)return null;const b=el.querySelector('svg'),n=el.querySelector('[data-charge-number]'),br=b.getBoundingClientRect(),nr=n.getBoundingClientRect(),er=el.getBoundingClientRect();return {text:n.textContent,segments:b.querySelectorAll('[data-charge-segment]').length,width:br.width,height:br.height,inside:nr.right<=er.right+1&&br.right<=nr.left+1,font:getComputedStyle(el).fontSize};});
+   check(width+' charge 100% geometry',chargeGeometry&&chargeGeometry.text==='100%'&&chargeGeometry.segments===10&&chargeGeometry.inside&&chargeGeometry.width>0&&Math.abs(chargeGeometry.width/chargeGeometry.height-101/29)<.15,JSON.stringify(chargeGeometry));
    await page.locator('#profile').click();
    const profileGeometry=await page.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
    check(width+' profile no horizontal overflow',profileGeometry.scrollWidth<=profileGeometry.viewport+1,JSON.stringify(profileGeometry));
