@@ -1,9 +1,9 @@
-const CACHE_NAME = "school-shell-v1.33.75-profile";
+const CACHE_NAME = "school-shell-v1.33.76-profile";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=1.33.75",
-  "./themes.css?v=1.33.75",
+  "./styles.css?v=1.33.76",
+  "./themes.css?v=1.33.76",
   "./analytics.js",
   "./manifest.webmanifest",
   "./version.json",
