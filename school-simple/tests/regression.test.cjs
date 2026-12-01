@@ -102,7 +102,7 @@ test('home: daily change compares cumulative quarter averages', () => {
     {name:'B',grades:[{value:3,date:'2026-11-10'},{value:5,date:'2026-11-19'}]}
   ];
   const html=vm.runInContext('home()',c);
-  assert.match(html,/Заряд успеваемости/); assert.match(html,/>75%<\/span>/);
+  assert.match(html,/Заряд успеваемости/); assert.match(html,/>60%<\/span>/);
   assert.ok(html.includes('За четверть'));
 });
 test('home: daily change is unavailable without a baseline', () => {
@@ -146,7 +146,7 @@ test('homework: missing schedule does not falsely celebrate a free day', () => {
 
 test('home: neutral daily change has no arrow',()=>{
  const c=setup();c.kids[0].subjects=[{name:'A',grades:[{value:4,date:'2026-11-10'},{value:4,date:'2026-11-19'}]}];
- assert.equal(vm.runInContext('achievementCharge([{value:5},{value:2,type:"Контрольная работа"}])',c),25);
+ assert.equal(vm.runInContext('achievementCharge([{value:5},{value:2,type:"Контрольная работа"}])',c),14);
 });
 
 test('teacher remarks: deduplicated, separate from numerical analytics and linked to lesson',()=>{
@@ -189,3 +189,5 @@ test('KPI selection: six unique slots, independent profiles and reset',()=>{cons
 test('vacation countdown follows quarter boundaries',()=>{const c=setup();assert.equal(vm.runInContext("vacationInfo('2026-10-23').value",c),'1');assert.equal(vm.runInContext("vacationInfo('2026-10-24').value",c),'Каникулы!');assert.equal(vm.runInContext("vacationInfo('2026-11-01').value",c),'61');});
 
 test('weighted achievement charge',()=>{const c=setup();const run=x=>vm.runInContext(x,c);assert.equal(run('achievementCharge([{value:5,type:"Контрольная работа"},{value:3,type:"Тест"},{value:4}])'),67);assert.equal(run('achievementCharge([{value:2}])'),0);assert.equal(run('achievementCharge([{value:5}])'),100);});
+
+test('double penalty for failing grades',()=>{const c=setup();for(const [type,w] of [['Домашняя работа',1],['Тест',2],['Контрольная работа',3]]){for(const value of [2,3])assert.equal(vm.runInContext('achievementCharge('+JSON.stringify([{value:5},{value,type}])+')',c),Math.round(100/(1+w*(value===2?2:1))));}});
