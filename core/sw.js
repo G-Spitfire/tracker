@@ -1,5 +1,5 @@
 const PREFIX = "core-pwa:" + self.registration.scope + ":";
-const CACHE = PREFIX + "1.5.0-rc3";
+const CACHE = PREFIX + "1.5.0-rc4";
 const FILES = [
   "./",
   "./index.html",
