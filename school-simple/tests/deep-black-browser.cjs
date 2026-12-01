@@ -29,9 +29,11 @@ if(!baseline){const geometry=await p.evaluate(()=>({width:innerWidth,scrollWidth
 if(!baseline){
 await p.evaluate(()=>{state.tab='profile';render()});
 await p.locator('[data-action=chart-visible][data-value=weekly]').click();
-assert.match(await p.locator('[data-action=chart-visible][data-value=weekly]').innerText(),/Оценки за неделю/);
+assert.match(await p.locator('[data-action=chart-visible][data-value=weekly]').innerText(),/Недельный/);
 await shot(theme+'-weekly-settings');
-await p.locator('[data-action=tab][data-value=home]').click();
+assert.equal(await p.locator('#nav').isVisible(),false);
+await p.locator('#profile').click();
+assert.equal(await p.locator('#nav').isVisible(),true);
 await p.locator('[data-action=chart][data-value=weekly]').click();
 assert.equal(await p.locator('.weekly-column').count(),5);
 assert.equal(await p.locator('.weekly-brick').count(),18);
@@ -49,7 +51,7 @@ await p.evaluate(()=>{state.tab='profile';render()});
 await p.locator('[data-action=chart-visible][data-value=line]').click();
 await p.locator('[data-action=chart-visible][data-value=ring]').click();
 assert.ok(await p.locator('[data-action=chart-visible][data-value=weekly]').isDisabled());
-await p.locator('[data-action=tab][data-value=home]').click();
+await p.locator('#profile').click();
 assert.equal(await p.locator('.home-switch button').count(),0);
 await p.reload();await p.waitForFunction(()=>dataSource==='live');
 assert.equal(await p.locator('.weekly-column').count(),5);
