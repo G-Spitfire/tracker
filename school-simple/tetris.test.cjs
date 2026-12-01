@@ -1,0 +1,12 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Engine}=require('./tetris.js');
+test('seven-bag contains each piece once',()=>{const g=new Engine();g.bag=[];for(let i=0;i<5;i++)assert.equal(new Set(Array.from({length:7},()=>g.pick())).size,7)});
+test('wall and floor collisions; hard drop scores and spawns',()=>{const g=new Engine();while(g.move(-1));assert.equal(g.move(-1),false);const y=g.ghost();assert.ok(y>0);g.drop();assert.equal(g.score,y*2);assert.equal(g.p.y,0);assert.equal(g.board.flat().filter(Boolean).length,4)});
+test('floor kick rotates horizontal I without leaving board',()=>{const g=new Engine();g.p={id:0,m:[[1,1,1,1]],x:3,y:19};assert.ok(g.rotate());assert.ok(g.fits(g.p.m,g.p.x,g.p.y));assert.equal(g.p.m.length,4)});
+test('four lines clear, score and level increase',()=>{const g=new Engine();g.lines=8;for(let y=16;y<20;y++)g.board[y].fill(2,1);g.p={id:0,m:[[1],[1],[1],[1]],x:0,y:16};const result=g.lock();assert.equal(result.cleared.length,4);assert.equal(g.score,800);assert.equal(g.lines,12);assert.equal(g.level,2);assert.equal(g.board.flat().filter(Boolean).length,0)});
+test('blocked spawn ends game',()=>{const g=new Engine();g.board[0].fill(1);g.spawn();assert.equal(g.over,true)});
+test('soft drop advances one cell and scores one point',()=>{const g=new Engine();g.down(true);assert.equal(g.p.y,1);assert.equal(g.score,1)});
+test('ghost stops above an occupied cell',()=>{const g=new Engine();g.p={id:1,m:[[1,1],[1,1]],x:4,y:0};g.board[17][4]=2;assert.equal(g.ghost(),15);assert.equal(g.p.y,0)});
+test('blocked rotation does not mutate active piece',()=>{const g=new Engine();g.p={id:0,m:[[1,1,1,1]],x:3,y:0};g.board[1].fill(2);const before=JSON.stringify(g.p);assert.equal(g.rotate(),false);assert.equal(JSON.stringify(g.p),before)});
+test('next figure becomes active on lock',()=>{const g=new Engine();const next=g.next;g.drop();assert.equal(g.p.id,next)});
