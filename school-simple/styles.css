@@ -428,3 +428,18 @@ html[data-theme=dark]{--line-overall:#A78BFA;--line-homework:#F472B6;--line-test
 .forecast-fill{transform-origin:left center}.home-visual .home-line{width:100%;height:auto;max-height:none}.holiday-ice .stat-icon svg{stroke-width:1.7}
 html[data-motion=off] .sync-indicator svg,html[data-motion=off] .school-loading-spinner{animation:none!important}
 @media(prefers-reduced-motion:reduce){.sync-indicator svg,.school-loading-spinner,.detail-box,.detail-overlay,.motion-bell{animation:none!important}}
+
+/* Compact profile settings, scoped to the profile screen. */
+body.is-profile #nav{display:none}
+body.is-profile .app{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.profile-settings{display:grid;gap:12px}
+body.is-profile .profile-group .heading{font-size:14px;font-weight:600;margin:0 0 7px;color:var(--fg)}
+.profile-switches{background:var(--soft);border-radius:12px;padding:0 12px}
+body.is-profile .profile-switches .motion-setting{margin:0;padding:8px 0;min-height:44px;border:0;border-radius:0;background:transparent;box-shadow:none}
+.profile-switches .motion-setting+.motion-setting{border-top:1px solid var(--line)}
+.profile-switches .motion-setting small{font-size:12px;margin-top:2px}
+.profile-switches .motion-toggle{width:38px;height:22px;background:var(--line);border:1px solid var(--muted);flex:none}
+.profile-switches .motion-toggle::after{width:16px;height:16px;top:2px;left:2px;background:var(--muted);box-shadow:none}
+.profile-switches .motion-setting[aria-checked=true] .motion-toggle{background:var(--fg);border-color:var(--fg)}
+.profile-switches .motion-setting[aria-checked=true] .motion-toggle::after{left:18px;background:var(--bg)}
+body.is-profile .profile-settings .profile-footer{margin:0;padding:6px 0;font-size:11px}
