@@ -218,7 +218,7 @@ function home(){
  const tile=(label,value,hint,icon,color)=>'<div class="stat-tile"'+(icon==='alert'&&criticalRisk?' data-risk="critical"':'')+'><div class="stat-top"><span>'+label+'</span><span class="stat-icon">'+kpiIcon(icon)+'</span></div><strong class="stat-value"'+(color?' style="color:'+color+'"':'')+'>'+value+'</strong><span class="stat-hint">'+hint+'</span></div>';
  let out='<section class="home-screen"><div class="stats-grid">'+
  tile('Средний балл',fmt(score()),'За четверть','average')+
- tile('Динамика',hasBaseline?(direction==='flat'?'':'<span style="color:'+(direction==='up'?'var(--grade-5)':direction==='down'?'var(--grade-2)':'var(--muted)')+'">'+arrow+'</span> ')+(delta>0?'+':'')+fmt(delta):'—',hasBaseline?'За последние 7 дней':'Нет данных','trend',null)+
+ tile('Динамика',hasBaseline?(direction==='flat'?'':'<span style="color:'+(direction==='up'?'var(--grade-ink-5,var(--grade-5))':direction==='down'?'var(--grade-ink-2,var(--grade-2))':'var(--muted)')+'">'+arrow+'</span> ')+(delta>0?'+':'')+fmt(delta):'—',hasBaseline?'За последние 7 дней':'Нет данных','trend',null)+
  (holidayInfo()?holidayTile(holidayInfo()):tile('Доля пятёрок',fiveShare+'%','От всех оценок','star'))+
  tile('Под риском',String(riskCount)+' <span class="risk-total">из '+subjectAverages.length+'</span>','Средний балл &lt; 3,60','alert')+
  tile('Без двоек',String(cleanStreak),'Учебных дней подряд','flame')+
