@@ -28,3 +28,31 @@ h=make("duration","daily");s=state(h,{[d]:30,[tue]:60});near(C.periodProgress(s,
 assert.equal(C.periodProgress(s,"2026-11-01","2026-11-02"),null);
 console.log("Period analytics: 4 scenarios passed");
 console.log("CORE 1.6: "+count+" combinations + 7 edge scenarios passed");
+
+// CORE 1.7 calendar analytics
+const now="2026-12-01";
+assert.equal(C.analyticsRange(now,7).from,"2026-11-30");
+assert.equal(C.analyticsRange(now,30).from,"2026-12-01");
+assert.equal(C.analyticsRange(now,90).from,"2026-10-01");
+assert.equal(C.analyticsRange(now,30).to,"2026-12-31");
+assert.equal(C.analyticsRange("2024-02-15",30).to,"2024-02-29");
+assert.equal(C.analyticsRange("2026-01-01",90).from,"2025-11-01");
+h=make("duration","weekly",{weeklyTarget:100});s=state(h,{[d]:20,[tue]:10});
+assert.equal(C.analyticsHabit(s,h,now,7).p,null);
+assert.equal(C.analyticsHabit(s,h,now,30).p,null);
+assert.ok(C.analyticsHabit(s,h,now,30).hasOpen);
+near(C.analyticsSeries(s,now,30)[0].p,.3);
+assert.ok(C.analyticsSeries(s,now,30)[0].open);
+assert.equal(C.analyticsSeries(s,now,7)[2].future,true);
+assert.equal(C.analyticsSeries(s,now,7)[2].p,null);
+near(C.analyticsHabit(s,h,"2026-12-07",30).p,.3);
+h=make("duration","daily");s=state(h,{[d]:30,[tue]:60});
+near(C.analyticsHabit(s,h,now,7).p,.75);
+near(C.analyticsSeries(s,now,7)[0].p,.5);
+assert.equal(C.analyticsSeries(s,now,7)[2].p,null);
+h=make("check","weekly",{weeklyTarget:4,from:"2026-12-04"});s=state(h,{"2026-12-04":1,"2026-12-05":1});
+near(C.analyticsHabit(s,h,"2026-12-07",30).p,1);
+h=make("check","weekly",{weeklyTarget:4,from:"2026-12-07"});s=state(h);
+assert.equal(C.analyticsHabit(s,h,now,30).p,null);
+assert.equal(C.analyticsHabit(s,h,now,30).hasOpen,false);
+console.log("CORE 1.7: 20 calendar analytics assertions passed");
