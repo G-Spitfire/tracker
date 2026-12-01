@@ -17,7 +17,7 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
    let date=dates[1];
    await page.route('**/school-sync-client.js',r=>r.fulfill({contentType:'application/javascript',body:`window.SchoolSync={readCached:async()=>null,sync:async()=>({source:'network',data:${JSON.stringify(makeDiary(date))}})};`}));
-   async function load(day){date=day;await page.clock.setFixedTime(new Date(day+'T12:00:00+03:00'));await page.goto('http://127.0.0.1:8765/school-simple/index.html');await page.locator('.stats-grid').waitFor();await page.waitForTimeout(850);await page.evaluate(()=>{kids[0].name='Ученица';kids[1].name='Ученик';render()});}
+   async function load(day){date=day;await page.clock.setFixedTime(new Date(day+'T12:00:00+03:00'));await page.goto('http://127.0.0.1:8765/school-simple/index.html');await page.locator('.stats-grid').waitFor();await page.waitForTimeout(2050);await page.evaluate(()=>{kids[0].name='Ученица';kids[1].name='Ученик';render()});}
    for(const [i,day] of dates.entries()){
     await load(day);assert.equal(await page.locator('.stat-tile').count(),6);
     const holiday=page.locator('.holiday-ice');const expected=[null,'30','16','1','Ура!',null][i];

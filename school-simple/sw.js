@@ -1,8 +1,8 @@
-const CACHE_NAME = "school-shell-v1.33.69-motion-unified";
+const CACHE_NAME = "school-shell-v1.33.70-motion-unified";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=1.33.69",
+  "./styles.css?v=1.33.70",
   "./analytics.js",
   "./manifest.webmanifest",
   "./version.json",
