@@ -19,7 +19,7 @@ const fakeDiary = {
   schemaVersion:1, generatedAt:new Date().toISOString(),
   children:{
     polina:{
-      marks:[{subjectId:'m',subject:'Математика',value:5,date:'2026-11-19',type:'Контрольная работа'}],
+      marks:[{subjectId:'m',subject:'Математика',value:5,date:'2026-11-19',type:'Контрольная работа'},{subjectId:'m',subject:'Математика',value:4,date:'2026-11-18',type:'Урок'}],
       lessons:[{subjectId:'m',subject:'Математика',from:'2026-11-19T09:00:00',tasks:[{name:'Упражнение 5'}]}],
       schedule:[{subjectId:'m',subject:'Математика',from:'2026-11-20T09:00:00',topic:'Решение задач на движение и вычисление расстояния с подробным разбором'}, {subjectId:'r',subject:'Русский язык',from:'2026-11-20T10:00:00',topic:'Правописание сложных слов'}]
     },
@@ -238,7 +238,7 @@ async function run() {
         const persisted=readSetting('school-motion-charts','on')===(charts?'on':'off')&&readSetting('school-motion-kpi','on')===(kpi?'on':'off');
         state.tab='home';state.chart='line';motionContext='';render();
         const graph=!!document.querySelector('.chart-curve')?.getAnimations().length;
-        const target=document.querySelector('.stat-value').textContent;
+        const target=motionValues.values().next().value;
         await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
         const counter=document.querySelector('.stat-value').textContent!==target;
         motionPending.add(state.child);render();
