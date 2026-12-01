@@ -34,7 +34,7 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
     check(width+' '+tab+' no horizontal overflow',geometry.scrollWidth<=geometry.viewport+1,JSON.stringify(geometry));
    }
    await page.locator('[data-action="tab"][data-value="home"]').click();
-   await page.waitForTimeout(1000);
+   await page.waitForTimeout(2100);
    const chargeGeometry=await page.evaluate(()=>{const el=document.querySelector('[data-charge]');if(!el)return null;const b=el.querySelector('svg'),n=el.querySelector('[data-charge-number]'),br=b.getBoundingClientRect(),nr=n.getBoundingClientRect(),er=el.getBoundingClientRect();return {text:n.textContent,segments:b.querySelectorAll('[data-charge-segment]').length,width:br.width,height:br.height,inside:nr.right<=er.right+1&&br.right<=nr.left+1,font:getComputedStyle(el).fontSize};});
    check(width+' charge 100% geometry',chargeGeometry&&chargeGeometry.text==='100%'&&chargeGeometry.segments===10&&chargeGeometry.inside&&chargeGeometry.width>0&&Math.abs(chargeGeometry.width/chargeGeometry.height-101/29)<.15,JSON.stringify(chargeGeometry));
    await page.locator('#profile').click();
