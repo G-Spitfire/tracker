@@ -11,3 +11,8 @@ html:is([data-palette=lavender],[data-palette=rose]) .seg button.active,html:is(
 html:is([data-palette=lavender],[data-palette=rose]) .detail-box .modal-button:not(.primary){background:var(--soft)}
 .theme-swatch[data-swatch=lavender]{background:linear-gradient(135deg,#EAE3F6 50%,#292236 50%)}
 .theme-swatch[data-swatch=rose]{background:linear-gradient(135deg,#F6E3E9 50%,#35232C 50%)}
+
+/* Accessible semantic ink on tinted light surfaces; chart fills retain their identity. */
+html:is([data-palette=lavender],[data-palette=rose]){--grade-ink-5:#276844;--grade-ink-4:#345D9E;--grade-ink-3:#805A12;--grade-ink-2:#A52F39}
+html:is([data-palette=lavender],[data-palette=rose])[data-theme=dark]{--grade-ink-5:var(--grade-5);--grade-ink-4:var(--grade-4);--grade-ink-3:var(--grade-3);--grade-ink-2:var(--grade-2)}
+@media(prefers-color-scheme:dark){html:is([data-palette=lavender],[data-palette=rose])[data-theme=system]{--grade-ink-5:var(--grade-5);--grade-ink-4:var(--grade-4);--grade-ink-3:var(--grade-3);--grade-ink-2:var(--grade-2)}}
