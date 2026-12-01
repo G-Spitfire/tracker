@@ -54,8 +54,8 @@
     const flexible = hs.filter(h => active(h,d) && config(h,d).schedule === "weekly" && complete(s,h,d)).length;
     return {done: a.done + flexible,total:a.total + flexible};
   };
-  function stats(s, from, to, hs = s.habits) {
-    let volume = 0, volumeTotal = 0;
+  function stats(s, from, to, hs = s.habits, asOf = today()) {
+    let volume = 0, volumeTotal = 0, weeklyDone=0, weeklyTotal=0;
     let done = 0,
       total = 0,
       streak = 0,
@@ -78,16 +78,18 @@
     }
     for (let w = monday(from); w <= to; w = add(w, 7)) {
       const end = add(w, 6);
-      if (w < from || end > to) continue;
+      if (end < from || end > to || end >= asOf) continue;
       for (const h of hs) {
         const x = weekly(s, h, end);
         if (x.goal) {
+          weeklyDone += Math.min(x.count, x.goal);
+          weeklyTotal += x.goal;
           done += Math.min(x.count, x.goal);
           total += x.goal;
         }
       }
     }
-    return { done, total, p: pct(done, total), volumePct:pct(volume,volumeTotal), best, actions, days };
+    return { done, total, p: pct(done, total), volumePct:pct(volume,volumeTotal), weeklyDone,weeklyTotal, best, actions, days };
   }
   const record = x => !!x && typeof x === "object" && !Array.isArray(x);
   function valid(s) {
