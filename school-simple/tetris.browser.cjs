@@ -1,0 +1,53 @@
+// Run with a locally installed Playwright: node school-simple/tetris.browser.cjs
+const {chromium,webkit}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const http=require('node:http');
+const out=path.resolve('tetris-screenshots');
+const fixture={schemaVersion:1,children:{polina:{marks:[]},matvey:{marks:[]}}};
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
+const server=http.createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':url.pathname.slice(1);
+  if(name==='school-sync-client.js'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end('window.SchoolSync={readCached:async()=>null,sync:async()=>({data:'+JSON.stringify(fixture)+',source:"cache"})}')}
+  try{const file=path.resolve(__dirname,name);if(!file.startsWith(__dirname+path.sep))throw Error('invalid path');const data=await fs.readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}
+});
+async function check(browserType,name,origin){
+  const browser=await browserType.launch();
+  try{
+    for(const [palette,theme] of [['classic','light'],['classic','dark'],['lavender','light'],['lavender','dark'],['rose','light'],['rose','dark']]){
+      const context=await browser.newContext({viewport:{width:375,height:667},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+      const page=await context.newPage(),errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      await context.addInitScript(({palette,theme})=>{localStorage.setItem('school-palette-0',palette);localStorage.setItem('school-theme-0',theme);localStorage.setItem('school-active-child','0')},{palette,theme});
+      await page.goto(origin);
+      const battery=page.locator('.charge-value'),game=page.locator('.school-tetris');
+      await battery.waitFor();
+      const open=async()=>{const r=await battery.boundingBox();for(let i=0;i<3;i++)await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);await game.waitFor()};
+      await open();
+      const layout=await game.evaluate(el=>({scroll:el.scrollHeight,height:el.clientHeight,controls:[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,bottom:r.bottom}}),board:el.querySelector('#tg-board').getBoundingClientRect().toJSON()}));
+      assert.ok(layout.scroll<=layout.height+1,JSON.stringify(layout));
+      assert.ok(layout.controls.every(b=>b.w>=44&&b.h>=44&&b.bottom<=667),JSON.stringify(layout));
+      assert.ok(Math.abs(layout.board.height/layout.board.width-2)<.05,JSON.stringify(layout.board));
+      await game.locator('[data-t=drop]').tap();
+      assert.ok(Number(await game.locator('#tg-score').textContent())>0);
+      const best=await game.locator('#tg-best').textContent();
+      await game.locator('[data-t=pause]').tap();assert.equal(await game.locator('#tg-status').textContent(),'Пауза');
+      await game.locator('[data-t=pause]').tap();
+      await game.locator('[data-t=drop]').tap();
+      await page.screenshot({path:path.join(out,name+'-'+palette+'-'+theme+'.png')});
+      await game.locator('[data-t=exit]').tap();await game.waitFor({state:'detached'});
+      await open();assert.ok(Number(await game.locator('#tg-best').textContent())>=Number(best));
+      await game.locator('[data-t=exit]').tap();await game.waitFor({state:'detached'});
+      await page.evaluate(()=>navigator.serviceWorker.ready);
+      await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+      await context.setOffline(true);
+      await page.reload();await battery.waitFor();await open();
+      await game.locator('[data-t=exit]').tap();await game.waitFor({state:'detached'});
+      assert.deepEqual(errors,[]);
+      console.log(name,palette,theme,'PASS',layout.board.width,layout.board.height);
+      await context.close();
+    }
+  }finally{await browser.close()}
+}
+(async()=>{await fs.mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port+'/';try{await check(chromium,'chromium',origin);await check(webkit,'webkit',origin)}finally{server.close()}})().catch(e=>{console.error(e);process.exitCode=1});
