@@ -268,7 +268,38 @@ async function run() {
     record(view,'no decorative accent selector',await page.locator('[data-action="accent"]').count()===0);
     await page.screenshot({path:path.join(OUT,view+'-profile.png'),fullPage:false});
     for(const theme of ['light','dark']){await page.locator('[data-action="theme"][data-value="'+theme+'"]').click();const contrast=await page.evaluate(()=>{const s=getComputedStyle(document.documentElement),l=h=>{h=h.trim();if(h.length===4)h='#'+[...h.slice(1)].map(x=>x+x).join('');return h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)},r=(a,b)=>(Math.max(l(a),l(b))+.05)/(Math.min(l(a),l(b))+.05);return {text:r(s.getPropertyValue('--accent-text'),s.getPropertyValue('--surface')),fill:r(s.getPropertyValue('--accent-fill'),s.getPropertyValue('--accent-on'))}});record(view,theme+' neutral contrast',contrast.text>=4.5&&contrast.fill>=4.5,contrast)}
+    await page.locator('[data-action="palette"][data-value="lavender"]').click();
     await page.locator('[data-action="child"][data-value="1"]').click();
+    await page.locator('[data-action="palette"][data-value="rose"]').click();
+    await page.locator('[data-action="child"][data-value="0"]').click();
+    record(view,'personal lavender restored',await page.locator('html').getAttribute('data-palette')==='lavender');
+    await page.locator('[data-action="child"][data-value="1"]').click();
+    record(view,'personal rose restored',await page.locator('html').getAttribute('data-palette')==='rose');
+    for(const palette of ['classic','lavender','rose']){
+      await page.locator('[data-action="palette"][data-value="'+palette+'"]').click();
+      for(const mode of ['light','dark','system']){
+        await page.locator('[data-action="theme"][data-value="'+mode+'"]').click();
+        const g=await geometry(page);
+        record(view,palette+'/'+mode+' profile',!g.overflow&&!g.offenders.length&&await page.locator('html').getAttribute('data-palette')===palette&&await page.locator('html').getAttribute('data-theme')===mode,g);
+        if(mode!=='system'){
+          const expected={classic:{light:'#f5f5f7',dark:'#000000'},lavender:{light:'#f6f3fc',dark:'#181320'},rose:{light:'#fff5f7',dark:'#20151b'}}[palette][mode];
+          const bg=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase());
+          record(view,palette+'/'+mode+' palette tokens',bg===expected,{bg,expected});
+          await page.screenshot({path:path.join(OUT,view+'-'+palette+'-'+mode+'-profile.png'),fullPage:false});
+          await page.locator('#profile').click();
+          for(const tab of ['home','grades','schedule','homework']){
+            const button=page.locator('[data-action="tab"][data-value="'+tab+'"]');
+            if(await button.count()===0)continue;
+            await button.click();
+            const geom=await geometry(page);
+            record(view,palette+'/'+mode+' '+tab,!geom.overflow&&!geom.offenders.length,geom);
+            await page.screenshot({path:path.join(OUT,view+'-'+palette+'-'+mode+'-'+tab+'.png'),fullPage:false});
+          }
+          await page.locator('#profile').click();
+        }
+      }
+    }
+    await page.locator('[data-action="palette"][data-value="rose"]').click();
     await page.locator('#profile').click();
     await page.locator('[data-action="tab"][data-value="grades"]').click();
     record(view,'child switching',await page.getByText('Русский язык',{exact:true}).first().isVisible());

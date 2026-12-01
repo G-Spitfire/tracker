@@ -96,7 +96,7 @@ test('home: seven-day change compares cumulative quarter averages', () => {
     {name:'B',grades:[{value:3,date:'2026-11-10'},{value:5,date:'2026-11-19'}]}
   ];
   const html=vm.runInContext('home()',c);
-  assert.ok(html.includes('<strong class="stat-value"><span style="color:var(--grade-5)">↑</span> +0,75</strong>'), 'seven-day delta should be +0.75');
+  assert.ok(html.includes('<strong class="stat-value"><span style="color:var(--grade-ink-5,var(--grade-5))">↑</span> +0,75</strong>'), 'seven-day delta should be +0.75');
   assert.ok(html.includes('За последние 7 дней'));
 });
 test('home: seven-day change is unavailable without a baseline', () => {
