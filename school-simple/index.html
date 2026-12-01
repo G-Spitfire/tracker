@@ -212,6 +212,7 @@ function showKpiEditor(slot=-1){
  const body='<p class="kpi-instruction">Нажмите на плитку, чтобы заменить её</p><div class="stats-grid kpi-preview">'+ids.map((id,i)=>'<div class="kpi-preview-slot"><button class="kpi-preview-tile" aria-pressed="'+(slot===i)+'" data-action="kpi-slot" data-value="'+i+'">'+values[id]+'</button><div class="kpi-order"><button data-action="kpi-move" data-value="'+i+':-1" aria-label="Переместить раньше" '+(i===0?'disabled':'')+'>←</button><button data-action="kpi-move" data-value="'+i+':1" aria-label="Переместить позже" '+(i===5?'disabled':'')+'>→</button></div></div>').join('')+'</div>'+(slot>=0?'<h4>Заменить «'+catalog.find(x=>x[0]===ids[slot])[1]+'»</h4><div class="kpi-options">'+catalog.filter(x=>!ids.includes(x[0])).map(([id,label])=>'<button data-action="kpi-replace" data-value="'+slot+':'+id+'">'+kpiIcon(({forecast5:'star',clean:'flame',tomorrow:'homework',vacation:'sun',holiday:'snow'})[id]||id)+'<span>'+label+'</span><span>+</span></button>').join('')+'</div>':'');
  const o=openModal('Настройка показателей',body,'<button class="modal-button" data-action="kpi-reset">Сбросить</button><button class="modal-button" data-action="close-detail">Готово</button>');o.classList.add('kpi-editor');if(slot>=0)o.querySelector('.kpi-options')?.scrollIntoView({block:'nearest'});
 }
+function vacationInfo(today=iso(TODAY)){const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);for(let i=0;i<SCHOOL_QUARTERS.length;i++){const q=SCHOOL_QUARTERS[i],next=SCHOOL_QUARTERS[i+1];if(today>=q.start&&today<=q.end)return {value:String(days(today,q.end)+1),hint:'Календарных дней'};if(today>q.end&&(!next||today<next.start))return next?{value:'Каникулы!',hint:'Осталось дней: '+days(today,next.start)}:{value:'Каникулы!',hint:'Летние каникулы'}}return {value:'—',hint:'Вне учебного года'}}
 function kpiValues(){
  const all=gradeData(),counts=[5,4,3,2].map(n=>all.filter(g=>g.value===n).length),colors=['var(--ring-five)','var(--ring-four)','var(--ring-three)','var(--ring-two)'];
  const today=iso(TODAY),weekly=weeklyDynamics(kids[state.child].subjects);
@@ -243,7 +244,7 @@ function kpiValues(){
  weekstar:tile('Пятёрки за неделю',String(last7),'Последние 7 дней','weekstar'),
  clean:tile('Без троек и двоек',String(schoolDays.filter(d=>!lastLow||d>lastLow).length),'Учебных дней подряд','flame'),
  tomorrow:tile('Заданий на завтра',String((kid.tasks||[]).filter(t=>t.nextLessonDate===offset(1)).length),'По расписанию','homework'),
- vacation:tile('До каникул','—','Календарь не подтверждён','sun'),
+ vacation:tile('До каникул',vacationInfo(today).value,vacationInfo(today).hint,'sun'),
  holiday:holidayInfo()?holidayTile(holidayInfo()):tile('До Нового года','—','Не сезон','snow')
  };
  return values;
