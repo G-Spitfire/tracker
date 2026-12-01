@@ -29,7 +29,7 @@ if(!baseline){const geometry=await p.evaluate(()=>({width:innerWidth,scrollWidth
 if(!baseline){
 await p.evaluate(()=>{state.tab='profile';render()});
 await p.locator('[data-action=chart-visible][data-value=weekly]').click();
-assert.match(await p.locator('[data-action=chart-visible][data-value=weekly]').innerText(),/Оценки за неделю/);
+assert.match(await p.locator('[data-action=chart-visible][data-value=weekly]').innerText(),/Недельный/);
 await shot(theme+'-weekly-settings');
 await p.locator('[data-action=tab][data-value=home]').click();
 await p.locator('[data-action=chart][data-value=weekly]').click();
