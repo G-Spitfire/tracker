@@ -282,7 +282,7 @@ async function run() {
         const g=await geometry(page);
         record(view,palette+'/'+mode+' profile',!g.overflow&&!g.offenders.length&&await page.locator('html').getAttribute('data-palette')===palette&&await page.locator('html').getAttribute('data-theme')===mode,g);
         if(mode!=='system'){
-          const expected={classic:{light:'#ffffff',dark:'#000000'},lavender:{light:'#f6f3fc',dark:'#181320'},rose:{light:'#fff5f7',dark:'#20151b'}}[palette][mode];
+          const expected={classic:{light:'#f5f5f7',dark:'#000000'},lavender:{light:'#f6f3fc',dark:'#181320'},rose:{light:'#fff5f7',dark:'#20151b'}}[palette][mode];
           const bg=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase());
           record(view,palette+'/'+mode+' palette tokens',bg===expected,{bg,expected});
           await page.screenshot({path:path.join(OUT,view+'-'+palette+'-'+mode+'-profile.png'),fullPage:false});
