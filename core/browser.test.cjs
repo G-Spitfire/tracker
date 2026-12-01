@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
  p.on('pageerror',e=>errors.push(e.message));
  await p.goto('http://127.0.0.1:8765/');
  await p.locator('[data-action=new]').first().waitFor();
- const click=action=>p.locator('[data-action="'+action+'"]').first().click();
+ const click=async action=>{const scope=await p.locator('dialog[open]').count()?'dialog[open]':'body';await p.locator(scope).locator('[data-action="'+action+'"]').first().click();};
  await click('new');
  await p.locator('[name=name]').fill('Test cardio');
  await p.locator('label:has(input[name=type][value=duration])').click();
