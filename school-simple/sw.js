@@ -1,4 +1,4 @@
-const CACHE_NAME = "school-shell-v1.33.80-tetris-preview-polish";
+const CACHE_NAME = "school-shell-v1.33.80-tetris-preview-polish2";
 const SHELL = [
   "./",
   "./index.html",
