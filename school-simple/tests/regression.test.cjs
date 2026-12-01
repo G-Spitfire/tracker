@@ -95,17 +95,17 @@ test('homework: unknown next lesson only in all view', () => {
   assert.match(vm.runInContext('homework()',c),/Упражнение 7/);
 });
 
-test('home: daily change compares cumulative quarter averages', () => {
+test('home: charge uses quarter grades', () => {
   const c=setup();
   c.kids[0].subjects=[
     {name:'A',grades:[{value:4,date:'2026-11-10'},{value:5,date:'2026-11-18'}]},
     {name:'B',grades:[{value:3,date:'2026-11-10'},{value:5,date:'2026-11-19'}]}
   ];
   const html=vm.runInContext('home()',c);
-  assert.match(html,/Заряд успеваемости/); assert.match(html,/>60%<\/span>/);
+  assert.match(html,/Заряд успеваемости/); assert.match(html,/>75%<\/span>/);
   assert.ok(html.includes('За четверть'));
 });
-test('home: daily change is unavailable without a baseline', () => {
+test('home: charge is unavailable without grades', () => {
   const c=setup();
   c.kids[0].subjects=[];
   const html=vm.runInContext('home()',c);
