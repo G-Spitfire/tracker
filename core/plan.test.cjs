@@ -1,0 +1,30 @@
+const C=require("./logic.js");
+const assert=require("node:assert/strict");
+const near=(a,b)=>assert.ok(a!==null&&Math.abs(a-b)<1e-9,JSON.stringify({a,b}));
+const d="2026-11-30", tue="2026-12-01", sun="2026-12-06";
+const make=(type,schedule,extra={})=>({id:"x",name:"Test",type,versions:[{from:d,type,goal:type==="check"?1:60,step:1,schedule,days:[0,1,2,3,4],frequency:4,...extra}]});
+const state=(h,logs={})=>({schema:1,habits:[h],logs:{x:logs},settings:{palette:"sage",group:false}});
+let count=0;
+for(const type of ["check","count","duration"])for(const schedule of ["daily","days","weekly"]){
+ const h=make(type,schedule,schedule==="weekly"?{weeklyTarget:type==="check"?4:100}:{});
+ const s=state(h,{[d]:type==="check"?1:20});
+ assert.ok(C.valid(s));
+ const day=type==="check"?1:1/3;
+ if(schedule==="weekly"){assert.equal(C.dayProgress(s,d),null);near(C.weekProgress(s,d),type==="check"?.25:.2);}
+ else{near(C.dayProgress(s,d),day);near(C.weekProgress(s,d),day/(schedule==="daily"?7:5));}
+ assert.equal(C.activeCount(s,d),1);count++;
+}
+let h=make("duration","weekly",{weeklyTarget:100}),s=state(h,{[d]:20,[tue]:120});
+near(C.weekProgress(s,d),.2);near(C.weekProgress(s,tue),1);assert.equal(C.activeCount(s,sun),0);
+h=make("duration","weekly");s=state(h,{[d]:20,[tue]:60});near(C.weekProgress(s,tue),.25);
+h=make("duration","weekly",{from:tue,weeklyTarget:70});s=state(h,{[tue]:30});near(C.weekProgress(s,tue),.5);
+h=make("duration","daily");s=state(h,{[d]:120});near(C.dayProgress(s,d),1);near(C.weekProgress(s,d),1/7);
+h=make("check","days");s=state(h);assert.equal(C.dayProgress(s,sun),null);
+h=make("duration","weekly",{weeklyTarget:100});s=state(h,{[d]:20});const h2={...make("check","weekly",{weeklyTarget:4}),id:"y"};s.habits.push(h2);s.logs.y={[d]:1};near(C.weekProgress(s,d),.225);
+assert.equal(C.weekProgress(state(make("check","daily",{from:"2026-12-07"})),d),null);
+h=make("duration","weekly",{weeklyTarget:100});s=state(h,{[d]:20});near(C.periodProgress(s,d,sun),.2);
+near(C.periodProgress(s,d,tue),.7);
+h=make("duration","daily");s=state(h,{[d]:30,[tue]:60});near(C.periodProgress(s,d,tue),.75);
+assert.equal(C.periodProgress(s,"2026-11-01","2026-11-02"),null);
+console.log("Period analytics: 4 scenarios passed");
+console.log("CORE 1.6: "+count+" combinations + 7 edge scenarios passed");
