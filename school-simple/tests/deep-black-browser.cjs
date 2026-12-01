@@ -27,12 +27,12 @@ if(baseline){results.push({name:n,pixelIdentical:fs.readFileSync(path.join(out,v
 if(!baseline){const geometry=await p.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,bg:getComputedStyle(document.body).backgroundColor,tile:document.querySelector('.stat-tile:not([data-risk])')?getComputedStyle(document.querySelector('.stat-tile:not([data-risk])')).backgroundColor:null}));assert.equal(geometry.width,viewport.width);assert.ok(geometry.scrollWidth<=viewport.width);if(theme==='dark'){assert.equal(geometry.bg,'rgb(0, 0, 0)');if(geometry.tile)assert.equal(geometry.tile,'rgb(23, 23, 23)');}results.push({name:n,...geometry});}
 }
 if(!baseline){
-await p.evaluate(()=>{state.tab='profile';render()});
+await p.evaluate(()=>{state.tab='profile';goProfile('charts')});
 await p.locator('[data-action=chart-visible][data-value=weekly]').click();
 assert.match(await p.locator('[data-action=chart-visible][data-value=weekly]').innerText(),/Недельный/);
 await shot(theme+'-weekly-settings');
 assert.equal(await p.locator('#nav').isVisible(),false);
-await p.locator('#profile').click();
+await p.evaluate(()=>{profilePage='profile';setTab('home')});
 assert.equal(await p.locator('#nav').isVisible(),true);
 await p.locator('[data-action=chart][data-value=weekly]').click();
 assert.equal(await p.locator('.weekly-column').count(),5);
@@ -47,11 +47,11 @@ assert.match(await p.locator('.detail-overlay').innerText(),/Замечание 
 await p.evaluate(()=>document.querySelector('.detail-overlay').click());
 await p.locator('[data-action=grade-week][data-value="-1"]').click();
 assert.equal(await p.locator('.weekly-brick').count(),12);
-await p.evaluate(()=>{state.tab='profile';render()});
+await p.evaluate(()=>{state.tab='profile';goProfile('charts')});
 await p.locator('[data-action=chart-visible][data-value=line]').click();
 await p.locator('[data-action=chart-visible][data-value=ring]').click();
 assert.ok(await p.locator('[data-action=chart-visible][data-value=weekly]').isDisabled());
-await p.locator('#profile').click();
+await p.evaluate(()=>{profilePage='profile';setTab('home')});
 assert.equal(await p.locator('.home-switch button').count(),0);
 await p.reload();await p.waitForFunction(()=>dataSource==='live');
 assert.equal(await p.locator('.weekly-column').count(),5);
