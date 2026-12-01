@@ -161,8 +161,8 @@ function cumulativeAverage(subjects,range,until){
  const averages=subjects.map(s=>s.grades.filter(g=>g.date>=range.start&&g.date<=range.end&&g.date<=until)).filter(g=>g.length).map(g=>mean(g.map(x=>x.value)));
  return averages.length?mean(averages):null;
 }
-function weeklyDynamics(subjects,today=TODAY,range=quarterRange(state.quarter)){
- const d=new Date(today);d.setDate(d.getDate()-7);
+function dailyDynamics(subjects,today=TODAY,range=quarterRange(state.quarter)){
+ const d=new Date(today);d.setDate(d.getDate()-1);
  const cutoff=iso(d),previous=cumulativeAverage(subjects,range,cutoff),current=cumulativeAverage(subjects,range,iso(today));
  if(previous===null||current===null)return null;
  const delta=Math.round((current-previous+Number.EPSILON)*100)/100;
@@ -206,18 +206,17 @@ function kpiCatalog(){return [['average','Средний балл'],['trend','Д
 function defaultKpis(){return ['average','trend','star','alert','flame','homework']}
 function selectedKpis(){const ids=kpiCatalog().map(x=>x[0]),v=readStoredJSON('school-kpis-'+state.child,null);return Array.isArray(v)&&v.length===6&&new Set(v).size===6&&v.every(x=>ids.includes(x))?v:defaultKpis()}
 function saveKpis(v){saveSetting('school-kpis-'+state.child,JSON.stringify(v))}
-function kpiSettings(){return '<section class="profile-group"><h3 class="heading">Показатели на главной</h3><button class="kpi-open" data-action="kpi-editor">Настроить показатели '+ico('right')+'</button></section>'}
 function kpiOptionsMarkup(){const ids=selectedKpis();return kpiSlot<0?'':'<h4>Заменить «'+kpiCatalog().find(x=>x[0]===ids[kpiSlot])[1]+'»</h4><div class="kpi-options">'+kpiCatalog().filter(x=>!ids.includes(x[0])).map(([id,label])=>'<button data-action="kpi-replace" data-value="'+kpiSlot+':'+id+'"><span>'+label+'</span><span>+</span></button>').join('')+'</div>'}
 function kpiEditorMarkup(){const values=kpiValues();return '<p class="kpi-instruction">Нажмите на плитку, чтобы заменить её</p><div class="stats-grid kpi-preview">'+selectedKpis().map((id,i)=>'<div class="kpi-preview-slot"><button class="kpi-preview-tile" aria-pressed="'+(kpiSlot===i)+'" data-action="kpi-slot" data-value="'+i+'">'+values[id]+'</button></div>').join('')+'</div><div id="kpi-options">'+kpiOptionsMarkup()+'</div><button class="kpi-reset" data-action="kpi-reset">Восстановить стандартные показатели</button>'}
 function refreshKpiEditor(updateValues=false){const values=updateValues?kpiValues():null;main.querySelectorAll('.kpi-preview-tile').forEach((el,i)=>{el.setAttribute('aria-pressed',String(i===kpiSlot));if(values&&el.innerHTML!==values[selectedKpis()[i]])el.innerHTML=values[selectedKpis()[i]]});const options=main.querySelector('#kpi-options');if(options)options.innerHTML=kpiOptionsMarkup();main.dataset.renderedHtml=profile()}
 function vacationInfo(today=iso(TODAY)){const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);for(let i=0;i<SCHOOL_QUARTERS.length;i++){const q=SCHOOL_QUARTERS[i],next=SCHOOL_QUARTERS[i+1];if(today>=q.start&&today<=q.end)return {value:String(days(today,q.end)+1),hint:'Календарных дней'};if(today>q.end&&(!next||today<next.start))return next?{value:'Каникулы!',hint:'Осталось дней: '+days(today,next.start)}:{value:'Каникулы!',hint:'Летние каникулы'}}return {value:'—',hint:'Вне учебного года'}}
 function kpiValues(){
  const all=gradeData(),counts=[5,4,3,2].map(n=>all.filter(g=>g.value===n).length),colors=['var(--ring-five)','var(--ring-four)','var(--ring-three)','var(--ring-two)'];
- const today=iso(TODAY),weekly=weeklyDynamics(kids[state.child].subjects);
+ const today=iso(TODAY),weekly=dailyDynamics(kids[state.child].subjects);
  const hasBaseline=weekly!==null,delta=weekly?.delta??0;
- const direction=!hasBaseline?'none':delta>0?'up':delta<=-0.2?'down':'flat';
+ const direction=!hasBaseline?'none':delta>0?'up':delta<0?'down':'flat';
  const arrow=direction==='up'?'↑':direction==='down'?'↓':direction==='none'?'—':'→';
- const fiveShare=all.length?Math.round(counts[0]/all.length*100):0;
+ const fiveShare=all.length?Math.round(counts[0]/all.length*100):null;
  const subjectAverages=kids[state.child].subjects.map(s=>s.grades.filter(g=>inQuarter(g.date))).filter(q=>q.length).map(q=>mean(q.map(g=>g.value)));
  const riskCount=subjectAverages.filter(v=>v<3.6).length;
  const criticalRisk=subjectAverages.some(v=>v<2.6)||(subjectAverages.length>0&&riskCount/subjectAverages.length>0.3);
@@ -230,8 +229,8 @@ function kpiValues(){
  const lastLow=kid.subjects.flatMap(s=>s.grades).filter(g=>g.value<=3&&g.date<today).map(g=>g.date).sort().pop();
  const values={
  average:tile('Средний балл',fmt(score()),'За четверть','average'),
- trend:tile('Динамика',hasBaseline?(direction==='flat'?'':'<span style="color:'+(direction==='up'?'var(--grade-ink-5,var(--grade-5))':direction==='down'?'var(--grade-ink-2,var(--grade-2))':'var(--muted)')+'">'+arrow+'</span> ')+(delta>0?'+':'')+fmt(delta):'—',hasBaseline?'За последние 7 дней':'Нет данных','trend',null),
- star:tile('Доля пятёрок',fiveShare+'%','От всех оценок','star'),
+ trend:tile('Динамика',hasBaseline?(direction==='flat'?'':'<span style="color:'+(direction==='up'?'var(--grade-ink-5,var(--grade-5))':direction==='down'?'var(--grade-ink-2,var(--grade-2))':'var(--muted)')+'">'+arrow+'</span> ')+(delta>0?'+':'')+fmt(delta):'—',hasBaseline?'К вчерашнему дню':'Нет данных','trend',null),
+ star:tile('Доля пятёрок',fiveShare===null?'—':fiveShare+'%','От всех оценок','star'),
  alert:tile('Под риском',String(riskCount)+' <span class="risk-total">из '+subjectAverages.length+'</span>','Средний балл &lt; 3,60','alert'),
  flame:tile('Без двоек',String(cleanStreak),'Учебных дней подряд','flame'),
  homework:tile('Средний за ДЗ',hwAverage,'За четверть','homework'),
