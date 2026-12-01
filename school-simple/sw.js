@@ -1,4 +1,4 @@
-const CACHE_NAME = "school-shell-v1.33.80-tetris-preview";
+const CACHE_NAME = "school-shell-v1.33.80-tetris-preview-polish";
 const SHELL = [
   "./",
   "./index.html",
@@ -88,3 +88,4 @@ self.addEventListener("fetch", event => {
     }
   })());
 });
+
