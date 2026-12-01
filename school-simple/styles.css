@@ -496,3 +496,5 @@ body.is-profile .profile-settings .profile-footer{margin:0;padding:6px 0;font-si
 .kpi-preview-tile[aria-pressed=true]::after{content:'';position:absolute;inset:0;border:2px solid var(--muted);border-radius:inherit;pointer-events:none}
 .kpi-options button span:first-child{flex:1;text-align:left}
 .kpi-reset{min-height:44px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px}
+
+body.profile-subpage .head #profile{order:-1}body.profile-subpage .head .head-title{flex:1}body.profile-subpage .head .brand-mark{display:none}
