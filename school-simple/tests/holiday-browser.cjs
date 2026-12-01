@@ -17,13 +17,34 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
    let date=dates[1];
    await page.route('**/school-sync-client.js',r=>r.fulfill({contentType:'application/javascript',body:`window.SchoolSync={readCached:async()=>null,sync:async()=>({source:'network',data:${JSON.stringify(makeDiary(date))}})};`}));
-   async function load(day){date=day;await page.clock.setFixedTime(new Date(day+'T12:00:00+03:00'));await page.goto('http://127.0.0.1:8765/school-simple/index.html');await page.locator('.stats-grid').waitFor();await page.waitForTimeout(2050);await page.evaluate(()=>{kids[0].name='Ученица';kids[1].name='Ученик';render()});}
+   async function load(day){date=day;await page.clock.setFixedTime(new Date(day+'T12:00:00+03:00'));await page.goto('http://127.0.0.1:8765/school-simple/index.html');await page.locator('.stats-grid').waitFor();await page.waitForTimeout(2050);await page.evaluate(()=>{saveKpis(['average','trend','holiday','alert','flame','homework']);kids[0].name='Ученица';kids[1].name='Ученик';render()});}
    for(const [i,day] of dates.entries()){
     await load(day);assert.equal(await page.locator('.stat-tile').count(),6);
     const holiday=page.locator('.holiday-ice');const expected=[null,'30','16','1','Ура!',null][i];
-    if(expected===null){assert.equal(await holiday.count(),0);assert.match(await page.locator('.stat-tile').nth(2).innerText(),/Доля пятёрок/);}
+    if(expected===null){assert.equal(await holiday.count(),0);assert.match(await page.locator('.stat-tile').nth(2).innerText(),/Не сезон/);}
     else{assert.equal(await page.locator('.stat-tile').nth(2).locator('.stat-value').innerText(),expected);if(i===4){assert.match(await holiday.innerText(),/Новый год сегодня!/);assert.ok(await holiday.evaluate(e=>e.querySelector('.stat-top').scrollHeight<=e.querySelector('.stat-top').clientHeight+1));}}
    }
+   await load(dates[1]);
+   await page.locator('#profile').click();
+   await page.locator('[data-action=kpi-editor]').click();
+   assert.equal(await page.locator('.kpi-preview .stat-tile').count(),6);
+   await page.locator('[data-action=kpi-slot][data-value="0"]').click();
+   await page.locator('[data-action=kpi-replace][data-value="0:weak"]').click();
+   assert.match(await page.locator('.kpi-preview-slot').first().innerText(),/Слабые предметы/);
+   await page.locator('[data-action=kpi-move][data-value="0:1"]').click();
+   assert.equal(await page.evaluate(()=>selectedKpis()[1]),'weak');
+   await page.locator('.kpi-editor [data-action=close-detail]').click();
+   await page.locator('#profile').click();
+   assert.match(await page.locator('.stats-grid .stat-tile').nth(1).innerText(),/Слабые предметы/);
+   await page.reload();
+   await page.locator('.stats-grid').waitFor();
+   assert.equal(await page.evaluate(()=>selectedKpis()[1]),'weak');
+   await page.locator('#profile').click();
+   await page.locator('[data-action=kpi-editor]').click();
+   await page.locator('[data-action=kpi-reset]').click();
+   assert.equal(await page.evaluate(()=>selectedKpis()[0]),'average');
+   await page.locator('.kpi-editor [data-action=close-detail]').click();
+   await page.locator('#profile').click();
    await load(dates[1]);
    for(const theme of ['light','dark']){
     await page.locator('#profile').click();await page.locator(`[data-action=theme][data-value=${theme}]`).click();await page.locator('#profile').click();
@@ -39,7 +60,7 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
     console.log('PASS',width,height,theme,geometry);
    }
    await page.locator('#profile').click();await page.locator('[data-action=child][data-value="1"]').click();await page.locator('[data-action=motion-kpi]').click();await page.locator('#profile').click();
-   assert.equal(await page.locator('#title').innerText(),'Ученик');assert.equal(await page.locator('.holiday-ice').count(),1);assert.equal(await page.locator('.holiday-ice').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
+   assert.equal(await page.locator('#title').innerText(),'Ученик');assert.equal(await page.locator('.holiday-ice').count(),0);await page.evaluate(()=>{saveKpis(['average','trend','holiday','alert','flame','homework']);render()});assert.equal(await page.locator('.holiday-ice').count(),1);
    await page.locator('#profile').click();await page.locator('[data-action=motion-kpi]').click();await page.locator('#profile').click();await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.holiday-ice').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
    assert.deepEqual(errors,[]);await context.close();
   }
