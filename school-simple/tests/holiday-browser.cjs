@@ -17,7 +17,7 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
    const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
    let date=dates[1];
    await page.route('**/school-sync-client.js',r=>r.fulfill({contentType:'application/javascript',body:`window.SchoolSync={readCached:async()=>null,sync:async()=>({source:'network',data:${JSON.stringify(makeDiary(date))}})};`}));
-   async function load(day){date=day;await page.clock.setFixedTime(new Date(day+'T12:00:00+03:00'));await page.goto('http://127.0.0.1:8765/school-simple/index.html');await page.locator('.stats-grid').waitFor();await page.evaluate(()=>{kids[0].name='Ученица';kids[1].name='Ученик';render()});}
+   async function load(day){date=day;await page.clock.setFixedTime(new Date(day+'T12:00:00+03:00'));await page.goto('http://127.0.0.1:8765/school-simple/index.html');await page.locator('.stats-grid').waitFor();await page.waitForTimeout(850);await page.evaluate(()=>{kids[0].name='Ученица';kids[1].name='Ученик';render()});}
    for(const [i,day] of dates.entries()){
     await load(day);assert.equal(await page.locator('.stat-tile').count(),6);
     const holiday=page.locator('.holiday-ice');const expected=[null,'30','16','1','Ура!',null][i];
@@ -28,7 +28,8 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
    for(const theme of ['light','dark']){
     await page.locator('#profile').click();await page.locator(`[data-action=theme][data-value=${theme}]`).click();await page.locator('#profile').click();
     const geometry=await page.evaluate(()=>{const tiles=[...document.querySelectorAll('.stat-tile')];const h=tiles[2].getBoundingClientRect();return {width:innerWidth,scroll:document.documentElement.scrollWidth,same:tiles.every(t=>{const r=t.getBoundingClientRect();return Math.abs(r.width-h.width)<1&&Math.abs(r.height-h.height)<1}),contained:[...tiles[2].querySelectorAll('.stat-top,.stat-value,.stat-hint')].every(t=>{const r=t.getBoundingClientRect();return r.left>=h.left&&r.right<=h.right&&r.top>=h.top&&r.bottom<=h.bottom&&t.scrollWidth<=t.clientWidth+1}),animation:getComputedStyle(tiles[2],'::after').animationName};});
-    assert.ok(geometry.scroll<=geometry.width&&geometry.same&&geometry.contained,JSON.stringify(geometry));assert.equal(geometry.animation,'ice-glint');
+    assert.ok(geometry.scroll<=geometry.width&&geometry.same&&geometry.contained,JSON.stringify(geometry));assert.equal(geometry.animation,'none');
+    assert.ok(await page.evaluate(()=>{const tiles=document.querySelectorAll('.stat-tile');const a=getComputedStyle(tiles[0]),b=getComputedStyle(tiles[2]);return ['backgroundColor','backgroundImage','boxShadow','borderRadius','padding'].every(k=>a[k]===b[k]);}));
     assert.ok(await page.evaluate(()=>{const rest=()=>[...document.querySelectorAll('.stat-tile')].filter((_,i)=>i!==2).map(e=>e.outerHTML);const before=JSON.stringify(rest()),original=holidayInfo;try{holidayInfo=()=>null;render();return before===JSON.stringify(rest());}finally{holidayInfo=original;render();}}));
     await page.screenshot({path:path.join(out,`${width}-${theme}.png`),scale:'css'});
     if(width===375&&theme==='light'){
