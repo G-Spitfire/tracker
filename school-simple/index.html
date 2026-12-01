@@ -307,15 +307,18 @@ function motionAfterRender(before,statsChanged){
  const next=new Map();
  for(const el of main.querySelectorAll('.stat-value')){
  const key=el.parentElement.querySelector('.stat-top span').textContent, target=statsChanged?el.textContent:(motionValues.get(key)||el.textContent), old=motionDisplayed.get(key)??motionValues.get(key);next.set(key,target);
- const parse=s=>s?.match(/^([↑↓→] )?([+-]?\d+(?:,\d+)?)(%| из \d+)?$/);
+ const parse=s=>s?.match(/^([↑↓→] )?([+-]?\d+(?:,\d+)?)(%| из (\d+))?$/);
  const b=parse(target),a=old==null?(b?parse('0'+(b[3]||'')):null):parse(old);
  const token={};motionTokens.set(el,token);
+ const original=el.innerHTML;
+ const write=(value)=>{const parts=parse(value);if(parts&&parts[4]!==undefined&&original.includes('risk-total')){el.innerHTML=parts[2]+' <span class="risk-total">из '+parts[4]+'</span>';}else if(parts&&parts[1]&&original.includes('<span')){el.innerHTML=original.replace(/<\/span>.*$/, '</span> '+parts[2]+(parts[3]||''));}else el.textContent=value;motionDisplayed.set(key,value);};
  if(allowed&&state.motionKpi&&!quietReturn&&old!==target&&a&&b){
  const from=Number(a[2].replace(',','.')),to=Number(b[2].replace(',','.')),precision=(b[2].split(',')[1]||'').length,start=performance.now();
- const format=n=>(b[1]||'')+(b[2].startsWith('+')&&n>=0?'+':'')+n.toFixed(precision).replace('.',',')+(b[3]||'');
- el.textContent=format(from);motionDisplayed.set(key,el.textContent);
- const tick=t=>{if(!el.isConnected||motionTokens.get(el)!==token)return;const p=Math.max(0,Math.min(1,(t-start)/2000));if(p>=1||!motionAllowed()||!state.motionKpi){el.textContent=target;motionDisplayed.set(key,target);return;}el.textContent=format(from+(to-from)*(1-Math.pow(1-p,4)));motionDisplayed.set(key,el.textContent);requestAnimationFrame(tick);};requestAnimationFrame(tick);
- }else{el.textContent=target;motionDisplayed.set(key,target);}
+ const format=p=>{const n=from+(to-from)*p;const suffix=b[4]!==undefined?' из '+Math.round(Number(a[4]??b[4])+(Number(b[4])-Number(a[4]??b[4]))*p):(b[3]||'');return (b[1]||'')+(b[2].startsWith('+')&&n>=0?'+':'')+n.toFixed(precision).replace('.',',')+suffix;};
+ write(format(0));
+ const tick=t=>{if(!el.isConnected||motionTokens.get(el)!==token)return;const p=Math.max(0,Math.min(1,(t-start)/2000));if(p>=1||!motionAllowed()||!state.motionKpi){el.innerHTML=original;motionDisplayed.set(key,target);return;}write(format(1-Math.pow(1-p,4)));requestAnimationFrame(tick);};requestAnimationFrame(tick);
+ }else{motionDisplayed.set(key,target);}
+
  }
  motionValues=next;motionContext=context;}
  const visual=main.querySelector('.home-visual'),forecast=main.querySelector('.forecast-fill');
@@ -325,7 +328,7 @@ function motionAfterRender(before,statsChanged){
  for(const el of visual.querySelectorAll('.home-ring circle')){const dash=Number(el.getAttribute('stroke-dasharray').split(' ')[0]);const total=2*Math.PI*72;el.animate([{strokeDasharray:'0 '+total},{strokeDasharray:dash+' '+(total-dash)}],{duration:500,easing:'ease-out'});}
  for(const stack of visual.querySelectorAll('.weekly-stack'))[...stack.children].forEach((el,i)=>el.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:220,delay:Math.min(i*35,210),fill:'backwards',easing:'ease-out'}));
  }
- if(allowed&&state.motionCharts&&forecast&&forecast!==motionForecast)for(const el of main.querySelectorAll('.forecast-fill'))el.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:450,easing:'ease-out'});
+ if(allowed&&state.motionCharts&&!quietReturn&&forecast&&forecast!==motionForecast)for(const el of main.querySelectorAll('.forecast-fill'))el.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:450,easing:'ease-out'});
  if(allowed&&motionTab&&motionTab!==state.tab)main.animate([{opacity:.65},{opacity:1}],{duration:250,easing:'ease-out'});
  motionVisual=visual;motionForecast=forecast;motionTab=state.tab;
  if(allowed)for(const el of main.querySelectorAll('.seg button.active,.calendar button.active')){
