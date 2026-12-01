@@ -91,6 +91,42 @@
     }
     return { done, total, p: pct(done, total), volumePct:pct(volume,volumeTotal), weeklyDone,weeklyTotal, best, actions, days };
   }
+  // Normalized plan progress. Legacy flexible goals retain their distinct-day meaning.
+  const fraction = (actual,goal) => goal>0 ? Math.max(0,Math.min(1,actual/goal)) : null;
+  const mean = values => {const a=values.filter(x=>x!==null);return a.length?a.reduce((n,x)=>n+x,0)/a.length:null;};
+  const dayProgress = (s,d,hs=s.habits) => mean(hs.filter(h=>scheduled(h,d)).map(h=>fraction(val(s,h,d),config(h,d).goal)));
+  const activeCount = (s,d,hs=s.habits) => hs.filter(h=>config(h,d)&&val(s,h,d)>0).length;
+  function weekHabit(s,h,d) {
+    const groups=new Map();
+    for(const x of range(monday(d),7)){
+      if(!active(h,x))continue;
+      const v=config(h,x);
+      if(v.schedule!=="weekly"&&!scheduled(h,x))continue;
+      if(!groups.has(v))groups.set(v,[]);
+      groups.get(v).push(x);
+    }
+    let weighted=0,weight=0;
+    for(const [v,ds] of groups){
+      const elapsed=ds.filter(x=>x<=d);
+      let goal,actual;
+      if(v.schedule==="weekly"){
+        if(v.weeklyTarget!==undefined){
+          const check=(v.type||h.type)==="check";
+          goal=check?Math.min(ds.length,Math.ceil(v.weeklyTarget*ds.length/7)):v.weeklyTarget*ds.length/7;
+          actual=elapsed.reduce((n,x)=>n+(check?Math.min(1,val(s,h,x)):val(s,h,x)),0);
+        }else{
+          goal=Math.min(v.frequency,ds.length);
+          actual=elapsed.filter(x=>complete(s,h,x)).length;
+        }
+      }else{
+        goal=ds.length;
+        actual=elapsed.reduce((n,x)=>n+fraction(val(s,h,x),v.goal),0);
+      }
+      if(goal>0){weighted+=fraction(actual,goal)*ds.length;weight+=ds.length;}
+    }
+    return weight?weighted/weight:null;
+  }
+  const weekProgress = (s,d,hs=s.habits) => mean(hs.map(h=>weekHabit(s,h,d)));
   const record = x => !!x && typeof x === "object" && !Array.isArray(x);
   function valid(s) {
     if (
@@ -131,6 +167,7 @@
           !v || !validDate(v.from) || v.from <= previous ||
           (v.type !== undefined && !["check","count","duration"].includes(v.type)) ||
           (v.unit !== undefined && typeof v.unit !== "string") ||
+          (v.weeklyTarget !== undefined && (v.schedule!=="weekly" || !Number.isFinite(v.weeklyTarget) || v.weeklyTarget<=0 || ((v.type||h.type)==="check" && (!Number.isInteger(v.weeklyTarget)||v.weeklyTarget>7)))) ||
           !Number.isFinite(v.goal) ||
           v.goal <= 0 ||
           !Number.isFinite(v.step) ||
@@ -178,6 +215,7 @@
     pct,
     stats,
     valid,
+    fraction, mean, dayProgress, activeCount, weekHabit, weekProgress,
   };
   if (typeof module !== "undefined") module.exports = g.Core;
 })(globalThis);
