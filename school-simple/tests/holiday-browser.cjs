@@ -26,24 +26,30 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
    }
    await load(dates[1]);
    await page.locator('#profile').click();
-   await page.locator('[data-action=kpi-editor]').click();
+   await page.locator('[data-action=profile-page][data-value=settings]').click();await page.locator('[data-action=profile-page][data-value=tiles]').click();
    assert.equal(await page.locator('.kpi-preview .stat-tile').count(),6);
-   await page.locator('[data-action=kpi-slot][data-value="0"]').click();
+   for(const palette of ['classic','lavender','rose'])for(const theme of ['light','dark']){
+    await page.evaluate(({palette,theme})=>{state.palette=palette;state.theme=theme;render()},{palette,theme});
+    await page.screenshot({path:path.join(out,width+'-'+palette+'-'+theme+'-kpi-editor.png'),scale:'css'});
+   }
+   await page.evaluate(()=>{state.palette='classic';state.theme='system';render()});
+
+   await page.evaluate(()=>window.__editorGrid=document.querySelector('.kpi-preview'));await page.locator('[data-action=kpi-slot][data-value="0"]').click();assert.ok(await page.evaluate(()=>window.__editorGrid===document.querySelector('.kpi-preview')));
    await page.locator('[data-action=kpi-replace][data-value="0:weak"]').click();
-   assert.match(await page.locator('.kpi-preview-slot').first().innerText(),/Слабые предметы/);
-   await page.locator('[data-action=kpi-move][data-value="0:1"]').click();
-   assert.equal(await page.evaluate(()=>selectedKpis()[1]),'weak');
-   await page.locator('.kpi-editor [data-action=close-detail]').click();
+   assert.match(await page.locator('.kpi-preview-slot').first().innerText(),/Слабые предметы/);assert.ok(await page.evaluate(()=>window.__editorGrid===document.querySelector('.kpi-preview')));await page.screenshot({path:path.join(out,width+'-kpi-weak.png'),scale:'css'});
+   assert.equal(await page.locator('[data-action=kpi-move]').count(),0);assert.equal(await page.locator('.detail-overlay').count(),0);
+   assert.equal(await page.evaluate(()=>selectedKpis()[0]),'weak');
+   await page.locator('#profile').click();await page.locator('#profile').click();
    await page.locator('#profile').click();
-   assert.match(await page.locator('.stats-grid .stat-tile').nth(1).innerText(),/Слабые предметы/);
+   assert.match(await page.locator('.stats-grid .stat-tile').nth(0).innerText(),/Слабые предметы/);
    await page.reload();
    await page.locator('.stats-grid').waitFor();
-   assert.equal(await page.evaluate(()=>selectedKpis()[1]),'weak');
+   assert.equal(await page.evaluate(()=>selectedKpis()[0]),'weak');
    await page.locator('#profile').click();
-   await page.locator('[data-action=kpi-editor]').click();
+   await page.locator('[data-action=profile-page][data-value=settings]').click();await page.locator('[data-action=profile-page][data-value=tiles]').click();
    await page.locator('[data-action=kpi-reset]').click();
    assert.equal(await page.evaluate(()=>selectedKpis()[0]),'average');
-   await page.locator('.kpi-editor [data-action=close-detail]').click();
+   await page.locator('#profile').click();await page.locator('#profile').click();
    await page.locator('#profile').click();
    await load(dates[1]);
    for(const theme of ['light','dark']){
@@ -59,9 +65,9 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
     }
     console.log('PASS',width,height,theme,geometry);
    }
-   await page.locator('#profile').click();await page.locator('[data-action=child][data-value="1"]').click();await page.locator('[data-action=motion-kpi]').click();await page.locator('#profile').click();
+   await page.locator('#profile').click();await page.locator('[data-action=child][data-value="1"]').click();await page.evaluate(()=>goProfile('motion'));await page.locator('[data-action=motion-kpi]').click();await page.evaluate(()=>{profilePage='profile';setTab('home')});
    assert.equal(await page.locator('#title').innerText(),'Ученик');assert.equal(await page.locator('.holiday-ice').count(),0);await page.evaluate(()=>{saveKpis(['average','trend','holiday','alert','flame','homework']);render()});assert.equal(await page.locator('.holiday-ice').count(),1);
-   await page.locator('#profile').click();await page.locator('[data-action=motion-kpi]').click();await page.locator('#profile').click();await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.holiday-ice').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
+   await page.locator('#profile').click();await page.evaluate(()=>goProfile('motion'));await page.locator('[data-action=motion-kpi]').click();await page.evaluate(()=>{profilePage='profile';setTab('home')});await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.holiday-ice').evaluate(e=>getComputedStyle(e,'::after').animationName),'none');
    assert.deepEqual(errors,[]);await context.close();
   }
  }finally{await browser.close()}

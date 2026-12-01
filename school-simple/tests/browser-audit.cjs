@@ -229,6 +229,7 @@ async function run() {
     record(view,'reduced motion disables modal and backdrop',await page.evaluate(()=>['.detail-box','.detail-overlay'].every(sel=>getComputedStyle(document.querySelector(sel)).animationName==='none')));
     await page.evaluate(()=>closeModal(document.querySelector('.detail-overlay')));
     await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(()=>goProfile('motion'));
     const chartSwitch=page.locator('[data-action="motion-charts"]'),kpiSwitch=page.locator('[data-action="motion-kpi"]');
     record(view,'both motion preferences enabled by default',await chartSwitch.getAttribute('aria-checked')==='true'&&await kpiSwitch.getAttribute('aria-checked')==='true');
     for(const [charts,kpi] of [[true,true],[false,true],[false,false],[true,false]]){
@@ -250,15 +251,16 @@ async function run() {
       record(view,'independent motion '+charts+'/'+kpi,Object.values(result).every(Boolean),result);
     }
     if(await kpiSwitch.getAttribute('aria-checked')==='false')await kpiSwitch.click();
+    await page.evaluate(()=>goProfile('quarter'));
     const p=await geometry(page);
     record(view,'profile geometry',!p.overflow && !p.offenders.length,p);
     await page.locator('[data-action="quarter"][data-value="1"]').click();
-    record(view,'quarter one selected',await page.locator('[data-action="quarter"][data-value="1"]').evaluate(e=>e.classList.contains('active')));
-    await page.locator('#profile').click();
+    record(view,'quarter one selected',await page.locator('[data-action="quarter"][data-value="1"]').evaluate(e=>e.getAttribute('aria-pressed')==='true'));
+    await page.evaluate(()=>{profilePage='profile';setTab('grades')});
     await page.locator('[data-action="tab"][data-value="grades"]').click();
     record(view,'quarter one excludes quarter two grades',await page.getByText('Математика',{exact:true}).count()===0);
     await page.locator('#profile').click();
-    await page.locator('[data-action="quarter"][data-value="2"]').click();
+    await page.evaluate(()=>goProfile('quarter'));await page.locator('[data-action="quarter"][data-value="2"]').click();await page.evaluate(()=>goProfile('profile'));
     const oldSyncBlock=await page.locator('.sync-meta').count();
     record(view,'profile sync information moved to dialog',oldSyncBlock===0,{oldSyncBlock});
     for(const theme of ['light','dark','system']) {
