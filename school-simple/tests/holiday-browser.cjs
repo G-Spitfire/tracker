@@ -25,6 +25,27 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
     else{assert.equal(await page.locator('.stat-tile').nth(2).locator('.stat-value').innerText(),expected);if(i===4){assert.match(await holiday.innerText(),/Новый год сегодня!/);assert.ok(await holiday.evaluate(e=>e.querySelector('.stat-top').scrollHeight<=e.querySelector('.stat-top').clientHeight+1));}}
    }
    await load(dates[1]);
+   await page.locator('#profile').click();
+   await page.locator('[data-action=kpi-editor]').click();
+   assert.equal(await page.locator('.kpi-preview .stat-tile').count(),6);
+   await page.locator('[data-action=kpi-slot][data-value="0"]').click();
+   await page.locator('[data-action=kpi-replace][data-value="0:weak"]').click();
+   assert.match(await page.locator('.kpi-preview-slot').first().innerText(),/Слабые предметы/);
+   await page.locator('[data-action=kpi-move][data-value="0:1"]').click();
+   assert.equal(await page.evaluate(()=>selectedKpis()[1]),'weak');
+   await page.locator('.kpi-editor [data-action=close-detail]').click();
+   await page.locator('#profile').click();
+   assert.match(await page.locator('.stats-grid .stat-tile').nth(1).innerText(),/Слабые предметы/);
+   await page.reload();
+   await page.locator('.stats-grid').waitFor();
+   assert.equal(await page.evaluate(()=>selectedKpis()[1]),'weak');
+   await page.locator('#profile').click();
+   await page.locator('[data-action=kpi-editor]').click();
+   await page.locator('[data-action=kpi-reset]').click();
+   assert.equal(await page.evaluate(()=>selectedKpis()[0]),'average');
+   await page.locator('.kpi-editor [data-action=close-detail]').click();
+   await page.locator('#profile').click();
+   await load(dates[1]);
    for(const theme of ['light','dark']){
     await page.locator('#profile').click();await page.locator(`[data-action=theme][data-value=${theme}]`).click();await page.locator('#profile').click();
     const geometry=await page.evaluate(()=>{const tiles=[...document.querySelectorAll('.stat-tile')];const h=tiles[2].getBoundingClientRect();return {width:innerWidth,scroll:document.documentElement.scrollWidth,same:tiles.every(t=>{const r=t.getBoundingClientRect();return Math.abs(r.width-h.width)<1&&Math.abs(r.height-h.height)<1}),contained:[...tiles[2].querySelectorAll('.stat-top,.stat-value,.stat-hint')].every(t=>{const r=t.getBoundingClientRect();return r.left>=h.left&&r.right<=h.right&&r.top>=h.top&&r.bottom<=h.bottom&&t.scrollWidth<=t.clientWidth+1}),animation:getComputedStyle(tiles[2],'::after').animationName};});
