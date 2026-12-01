@@ -1,8 +1,8 @@
-const CACHE_NAME = "school-shell-v1.33.68-holiday-frost-premium";
+const CACHE_NAME = "school-shell-v1.33.69-motion-unified";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=1.33.68",
+  "./styles.css?v=1.33.69",
   "./analytics.js",
   "./manifest.webmanifest",
   "./version.json",
@@ -13,7 +13,6 @@ const SHELL = [
   "./brand-mark.svg",
   "./school-sync-client.js",
   "./assets/icons.js",
-  "./assets/holiday-frost-premium.webp",
   "./icons.html",
 ];
 

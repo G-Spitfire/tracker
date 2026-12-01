@@ -19,7 +19,7 @@ const fakeDiary = {
   schemaVersion:1, generatedAt:new Date().toISOString(),
   children:{
     polina:{
-      marks:[{subjectId:'m',subject:'Математика',value:5,date:'2026-11-19',type:'Контрольная работа'}],
+      marks:[{subjectId:'m',subject:'Математика',value:5,date:'2026-11-19',type:'Контрольная работа'},{subjectId:'m',subject:'Математика',value:4,date:'2026-11-18',type:'Урок'}],
       lessons:[{subjectId:'m',subject:'Математика',from:'2026-11-19T09:00:00',tasks:[{name:'Упражнение 5'}]}],
       schedule:[{subjectId:'m',subject:'Математика',from:'2026-11-20T09:00:00',topic:'Решение задач на движение и вычисление расстояния с подробным разбором'}, {subjectId:'r',subject:'Русский язык',from:'2026-11-20T10:00:00',topic:'Правописание сложных слов'}]
     },
@@ -159,7 +159,7 @@ async function run() {
         record(view,'unchanged graph does not replay',await page.locator('.motion-line').count()===0);
         await page.locator('[data-action="chart"][data-value="ring"]').click();
         await page.locator('[data-action="chart"][data-value="line"]').click();
-        record(view,'line chart stays static',await page.locator('.motion-line,.motion-area').count()===0);
+        record(view,'line chart animates on selection',await page.locator('.chart-curve').first().evaluate(el=>el.getAnimations().length>0));
         record(view,'header and KPI nodes survive chart switching',await page.evaluate(()=>window.__brandNode===document.querySelector('#brand-mark img')&&window.__bellNode===document.querySelector('#notice-indicator svg')&&window.__kpiNode===document.querySelector('.stat-value')));
         record(view,'native tap highlight disabled',await page.locator('#nav button').first().evaluate(el=>getComputedStyle(el).webkitTapHighlightColor==='rgba(0, 0, 0, 0)'));
         await page.evaluate(()=>{motionPending.add(state.child);render();render();});
@@ -229,20 +229,27 @@ async function run() {
     record(view,'reduced motion disables modal and backdrop',await page.evaluate(()=>['.detail-box','.detail-overlay'].every(sel=>getComputedStyle(document.querySelector(sel)).animationName==='none')));
     await page.evaluate(()=>closeModal(document.querySelector('.detail-overlay')));
     await page.emulateMedia({reducedMotion:'no-preference'});
-    const motionSwitch=page.locator('[data-action="motion"]');
-    record(view,'motion enabled by default',await motionSwitch.getAttribute('aria-checked')==='true');
-    await motionSwitch.click();
-    record(view,'motion disabled and persisted',await page.evaluate(()=>!motionAllowed()&&document.documentElement.dataset.motion==='off'&&readSetting('school-motion','on')==='off'));
-    await page.locator('#profile').click();
-    await page.locator('[data-action="chart"][data-value="ring"]').click();
-    await page.locator('[data-action="chart"][data-value="line"]').click();
-    record(view,'disabled graph stays static',await page.locator('.motion-line').count()===0);
-    await page.locator('#notice-indicator').click();
-    record(view,'disabled modal and backdrop stay static',await page.evaluate(()=>['.detail-box','.detail-overlay'].every(sel=>getComputedStyle(document.querySelector(sel)).animationName==='none')));
-    await page.locator('[data-action="notice-read"]').click();
-    await page.locator('#profile').click();
-    await motionSwitch.click();
-    record(view,'motion re-enabled',await motionSwitch.getAttribute('aria-checked')==='true');
+    const chartSwitch=page.locator('[data-action="motion-charts"]'),kpiSwitch=page.locator('[data-action="motion-kpi"]');
+    record(view,'both motion preferences enabled by default',await chartSwitch.getAttribute('aria-checked')==='true'&&await kpiSwitch.getAttribute('aria-checked')==='true');
+    for(const [charts,kpi] of [[true,true],[false,true],[false,false],[true,false]]){
+      if((await chartSwitch.getAttribute('aria-checked')==='true')!==charts)await chartSwitch.click();
+      if((await kpiSwitch.getAttribute('aria-checked')==='true')!==kpi)await kpiSwitch.click();
+      const result=await page.evaluate(async({charts,kpi})=>{
+        const persisted=readSetting('school-motion-charts','on')===(charts?'on':'off')&&readSetting('school-motion-kpi','on')===(kpi?'on':'off');
+        state.tab='home';state.chart='line';motionContext='';render();
+        const graph=!!document.querySelector('.chart-curve')?.getAnimations().length;
+        const target=motionValues.values().next().value;
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        const counter=document.querySelector('.stat-value').textContent!==target;
+        motionPending.add(state.child);render();
+        const bell=!!document.querySelector('#notice-indicator svg.motion-bell');
+        openModal('Тест','Тест','');const modal=getComputedStyle(document.querySelector('.detail-box')).animationName!=='none';
+        document.querySelector('.detail-overlay').remove();state.tab='profile';render();
+        return {persisted,graph:graph===charts,counter:counter===kpi,bell,modal};
+      },{charts,kpi});
+      record(view,'independent motion '+charts+'/'+kpi,Object.values(result).every(Boolean),result);
+    }
+    if(await kpiSwitch.getAttribute('aria-checked')==='false')await kpiSwitch.click();
     const p=await geometry(page);
     record(view,'profile geometry',!p.overflow && !p.offenders.length,p);
     await page.locator('[data-action="quarter"][data-value="1"]').click();
