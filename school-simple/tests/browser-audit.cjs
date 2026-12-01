@@ -281,6 +281,22 @@ async function run() {
         await page.locator('[data-action="theme"][data-value="'+mode+'"]').click();
         const g=await geometry(page);
         record(view,palette+'/'+mode+' profile',!g.overflow&&!g.offenders.length&&await page.locator('html').getAttribute('data-palette')===palette&&await page.locator('html').getAttribute('data-theme')===mode,g);
+        if(mode!=='system'){
+          const expected={classic:{light:'#ffffff',dark:'#000000'},lavender:{light:'#f6f3fc',dark:'#181320'},rose:{light:'#fff5f7',dark:'#20151b'}}[palette][mode];
+          const bg=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase());
+          record(view,palette+'/'+mode+' palette tokens',bg===expected,{bg,expected});
+          await page.screenshot({path:path.join(OUT,view+'-'+palette+'-'+mode+'-profile.png'),fullPage:false});
+          await page.locator('#profile').click();
+          for(const tab of ['home','grades','schedule','homework']){
+            const button=page.locator('[data-action="tab"][data-value="'+tab+'"]');
+            if(await button.count()===0)continue;
+            await button.click();
+            const geom=await geometry(page);
+            record(view,palette+'/'+mode+' '+tab,!geom.overflow&&!geom.offenders.length,geom);
+            await page.screenshot({path:path.join(OUT,view+'-'+palette+'-'+mode+'-'+tab+'.png'),fullPage:false});
+          }
+          await page.locator('#profile').click();
+        }
       }
     }
     await page.locator('[data-action="palette"][data-value="rose"]').click();
