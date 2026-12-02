@@ -234,3 +234,19 @@ test('weighted achievement charge',()=>{const c=setup();const run=x=>vm.runInCon
 
 test('double penalty for failing grades',()=>{const c=setup();for(const [type,w] of [['Домашняя работа',1],['Тест',2],['Контрольная работа',3]]){for(const value of [2,3])assert.equal(vm.runInContext('achievementCharge('+JSON.stringify([{value:5},{value,type}])+')',c),Math.round(100/(1+w*(value===2?2:1))));}});
 
+
+test('weekly fives: Monday reset, Sunday total, future dates excluded, quarter independent',()=>{
+ const c=setup({TODAY:new Date(2026,11,2,12)});
+ c.kids[0].subjects=[{name:'A',grades:[{value:5,date:'2026-11-29'},{value:5,date:'2026-11-30'},{value:5,date:'2026-12-01',test:true},{value:4,date:'2026-12-02'},{value:5,date:'2026-12-03'},{value:5,date:'2026-12-06'}]},{name:'B',grades:[{value:5,date:'2026-12-02',homework:true}]}];
+ const run=x=>vm.runInContext(x,c);
+ assert.equal(run('currentWeekFives(kids[0])'),3);
+ assert.equal(run('currentWeekFives(kids[0],new Date(2026,10,30,12))'),1);
+ assert.equal(run('currentWeekFives(kids[0],new Date(2026,11,6,12))'),5);
+ assert.equal(run('currentWeekFives(kids[0],new Date(2026,11,7,12))'),0);
+ c.state.quarter='1';
+ assert.equal(run('currentWeekFives(kids[0])'),3);
+ run("saveKpis(['average','trend','weekstar','alert','flame','homework'])");
+ assert.match(run('home()'),/Пятёрок за неделю<\/span>.*?<strong class="stat-value">3<\/strong>.*?За текущую неделю/s);
+ c.kids[0].subjects=[];
+ assert.equal(run('currentWeekFives(kids[0])'),0);
+});
