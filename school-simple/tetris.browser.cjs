@@ -25,6 +25,16 @@ async function check(browserType,name,origin){
       await battery.waitFor();
       const open=async()=>{const r=await battery.boundingBox();for(let i=0;i<3;i++){await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);if(i<2)assert.equal(await game.count(),0)}await game.waitFor()};
       await open();
+      assert.equal(await game.locator('.tc').isVisible(),false);
+      const field=game.locator('#tg-board');
+      const rect=await field.boundingBox();
+      const initial=await field.evaluate(c=>c.toDataURL());
+      await field.evaluate((el)=>{const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+60;for(const [type,dx] of [['pointerdown',0],['pointermove',-r.width/5],['pointerup',-r.width/5]])el.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:x+dx,clientY:y,button:0,bubbles:true}))});
+      assert.notEqual(await field.evaluate(c=>c.toDataURL()),initial);
+      await game.locator('[data-t=pause]').tap();
+      await game.locator('[data-t=mode]').tap();
+      await game.locator('[data-t=pause]').tap();
+      assert.equal(await game.locator('.tc').isVisible(),true);
       const layout=await game.evaluate(el=>({scroll:el.scrollHeight,height:el.clientHeight,controls:[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,bottom:r.bottom}}),board:el.querySelector('#tg-board').getBoundingClientRect().toJSON()}));
       assert.ok(layout.scroll<=layout.height+1,JSON.stringify(layout));
       assert.ok(layout.controls.every(b=>b.w>=44&&b.h>=44&&b.bottom<=667),JSON.stringify(layout));
