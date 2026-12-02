@@ -13,6 +13,7 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
   for(const width of sizes){
    const context=await browser.newContext({viewport:{width,height:width===320?568:width===375?667:844},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
    const page=await context.newPage(),errors=[];
+ await page.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','0');localStorage.setItem('school-parent-access-v1','1')});
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/school-sync-client.js',route=>route.fulfill({contentType:'application/javascript',body:'window.SchoolSync={readCached:async()=>({data:'+JSON.stringify(diary)+'}),sync:async()=>({source:"network",data:'+JSON.stringify(diary)+'})};'}));
    await page.route('**/version.json*',route=>route.fulfill({contentType:'application/json',body:fs.readFileSync(path.join(__dirname,'../version.json'),'utf8')}));
@@ -91,6 +92,7 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
   const noticeContext=await browser.newContext({viewport:{width:375,height:844},serviceWorkers:'block'});
   try{
    const page=await noticeContext.newPage();
+ await page.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','0');localStorage.setItem('school-parent-access-v1','1')});
    const initial={...diary,children:{polina:{...diary.children.polina,marks:[]},matvey:{...diary.children.matvey,marks:[]}}};
    await page.route('**/school-sync-client.js',route=>route.fulfill({contentType:'application/javascript',body:'window.SchoolSync={readCached:async()=>null,sync:async()=>({source:"network",data:'+JSON.stringify(initial)+'})};'}));
    await page.goto('http://127.0.0.1:8765/school-simple/index.html');
@@ -113,6 +115,7 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
   const offlineContext=await browser.newContext({viewport:{width:375,height:844},serviceWorkers:'allow'});
   try{
    const offlinePage=await offlineContext.newPage(),offlineErrors=[];
+ await offlinePage.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','0');localStorage.setItem('school-parent-access-v1','1')});
    offlinePage.on('pageerror',e=>offlineErrors.push(e.message));
    await offlinePage.goto('http://127.0.0.1:8765/school-simple/index.html');
    // Service worker activation may trigger a page navigation; Playwright's waitForFunction retries across navigations.
