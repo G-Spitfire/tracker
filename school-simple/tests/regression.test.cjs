@@ -17,7 +17,7 @@ function setup(extra = {}) {
   const state = { child: 0, quarter: '2', chart: 'line', hw: 'week' };
   const kids = [{ subjects: [], lessons: [], schedule: [], tasks: [] }];
   const context = {
-    TODAY, state, kids, Date, Math, Set, Map,
+    TODAY, state, kids, Date, Math, Set, Map, SchoolAnalytics:require('../analytics.js'),
     SCHOOL_QUARTERS:[{start:'2026-09-01',end:'2026-10-23'},{start:'2026-11-01',end:'2026-12-31'}],
     iso: d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'),
     mean: a => a.length ? a.reduce((sum,n) => sum+n,0)/a.length : 0,
@@ -174,6 +174,27 @@ test('chart visibility: all seven masks, independent children and invalid fallba
  c.state.child=0;assert.equal(vm.runInContext('visibleCharts()[0][0]',c),'weekly');
  settings['school-visible-charts-0']='000';assert.equal(vm.runInContext('visibleCharts().length',c),2);
 });
+test('empty academic KPI tiles display dashes rather than zero',()=>{
+ const c=setup(),html=vm.runInContext('home()',c);
+ assert.match(html,/Средний балл<\/span><span class="stat-icon"><\/span><\/div><strong class="stat-value">—<\/strong>/);
+ assert.match(html,/Доля пятёрок<\/span><span class="stat-icon"><\/span><\/div><strong class="stat-value">—<\/strong>/);
+});
+test('line chart positions are proportional to actual calendar dates',()=>{
+ const c=setup();
+ c.kids[0].subjects=[{name:'A',grades:[{value:4,date:'2026-11-10'},{value:4,date:'2026-11-11'},{value:4,date:'2026-11-20'}]}];
+ const html=vm.runInContext('home()',c);
+ assert.match(html,/class="chart-curve" d="M 24 60 C 38\.1 60 38\.1 60 52\.2 60 C 179\.1 60 179\.1 60 306 60"/);
+});
+test('line selections are per child, default overall, reject invalid values',()=>{
+ const store={};const c=setup({readSetting:(key,fallback)=>store[key]??fallback});
+ c.saveSetting=(key,value)=>{store[key]=value};
+ assert.equal(vm.runInContext('childChartLines(0)',c),'100');
+ vm.runInContext("saveChartLines(0,'110')",c);
+ assert.equal(vm.runInContext('childChartLines(0)',c),'110');
+ assert.equal(vm.runInContext('childChartLines(1)',c),'100');
+ store['school-chart-lines-1']='000';
+ assert.equal(vm.runInContext('childChartLines(1)',c),'100');
+});
 test('weekly chart: five days, lesson-time order, remarks, quarter bounds and empty week',()=>{
  const c=setup();
  c.kids[0].subjects=[{name:'A',grades:[{value:2,date:'2026-11-19',lessonId:'1',remarks:[{comment:'note'}]},{value:5,date:'2026-11-19',lessonId:'9'},{value:4,date:'2026-11-21'}]}];
@@ -194,3 +215,4 @@ test('vacation countdown follows quarter boundaries',()=>{const c=setup();assert
 test('weighted achievement charge',()=>{const c=setup();const run=x=>vm.runInContext(x,c);assert.equal(run('achievementCharge([{value:5,type:"Контрольная работа"},{value:3,type:"Тест"},{value:4}])'),67);assert.equal(run('achievementCharge([{value:2}])'),0);assert.equal(run('achievementCharge([{value:5}])'),100);});
 
 test('double penalty for failing grades',()=>{const c=setup();for(const [type,w] of [['Домашняя работа',1],['Тест',2],['Контрольная работа',3]]){for(const value of [2,3])assert.equal(vm.runInContext('achievementCharge('+JSON.stringify([{value:5},{value,type}])+')',c),Math.round(100/(1+w*(value===2?2:1))));}});
+

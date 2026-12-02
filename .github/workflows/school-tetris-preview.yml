@@ -2,23 +2,23 @@ name: School Tetris acceptance
 on:
   pull_request:
     paths:
-      - 'school-simple/tetris*'
+      - 'school-simple/**'
       - '.github/workflows/school-tetris-preview.yml'
 permissions:
   contents: read
 jobs:
   tetris:
-    if: github.head_ref == 'school-tetris-preview' || github.head_ref == 'school-tetris-gestures'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node --test school-simple/tetris.test.cjs
-      - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npm install --no-save --no-package-lock playwright@1.58.2
       - run: node school-simple/tetris.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -26,4 +26,5 @@ jobs:
           name: school-tetris-screenshots
           path: tetris-screenshots/
           if-no-files-found: warn
+
 
