@@ -2,13 +2,12 @@ name: School Tetris acceptance
 on:
   pull_request:
     paths:
-      - 'school-simple/tetris*'
+      - 'school-simple/**'
       - '.github/workflows/school-tetris-preview.yml'
 permissions:
   contents: read
 jobs:
   tetris:
-    if: github.head_ref == 'school-tetris-preview' || github.head_ref == 'school-tetris-gestures'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,4 +25,5 @@ jobs:
           name: school-tetris-screenshots
           path: tetris-screenshots/
           if-no-files-found: warn
+
 

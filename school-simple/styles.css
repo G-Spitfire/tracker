@@ -526,3 +526,20 @@ body.is-profile .profile-settings .profile-footer{font-size:10px;line-height:1.6
 .charge-value [data-charge-number]{flex:0 0 4ch;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:360px){.stat-value.charge-value{font-size:20px;min-height:25.2px}}
 
+/* Text ink is separate from semantic chart fills. */
+:root{--grade-ink-5:#276844;--grade-ink-4:#345D9E;--grade-ink-3:#805A12;--grade-ink-2:#A52F39;--line-ink-overall:#6337BB;--line-ink-homework:#A92A63;--line-ink-tests:#076C74}
+html[data-theme=dark]{--grade-ink-5:var(--grade-5);--grade-ink-4:var(--grade-4);--grade-ink-3:var(--grade-3);--grade-ink-2:var(--grade-2);--line-ink-overall:var(--line-overall);--line-ink-homework:var(--line-homework);--line-ink-tests:var(--line-tests)}
+@media(prefers-color-scheme:dark){html[data-theme=system]{--grade-ink-5:var(--grade-5);--grade-ink-4:var(--grade-4);--grade-ink-3:var(--grade-3);--grade-ink-2:var(--grade-2);--line-ink-overall:var(--line-overall);--line-ink-homework:var(--line-homework);--line-ink-tests:var(--line-tests)}}
+.sync-warning-text,.sync-cached{color:var(--grade-ink-3)}
+:root{--charge-graphic-5:var(--grade-5);--charge-graphic-3:var(--grade-3);--charge-graphic-2:var(--grade-2)}
+.charge-battery{color:var(--charge-fill,currentColor)}
+.school-connect{position:fixed;inset:0;z-index:99999;background:#0009;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow:auto}
+.school-connect-form{width:min(100%,360px);background:var(--surface);color:var(--fg);padding:16px;border:1px solid var(--line);border-radius:var(--radius-panel);box-shadow:0 12px 36px #0003}
+.school-connect-form h2{margin:0 0 12px;font-size:var(--font-section)}
+.school-connect-form p{font-size:var(--font-control);line-height:1.4;margin:0 0 14px;color:var(--muted)}
+.school-connect-form input{width:100%;padding:12px;border:1px solid var(--line);border-radius:var(--radius-control);font:inherit;font-size:16px;color:var(--fg);background:var(--soft)}
+.school-connect-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.school-connect-actions button{min-height:44px;font:inherit;color:var(--fg);background:var(--soft);border:0;border-radius:var(--radius-control);padding:10px 14px}
+.school-connect-actions button[type=submit]{background:var(--accent-fill);color:var(--accent-on)}
+
+
