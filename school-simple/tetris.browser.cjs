@@ -19,13 +19,52 @@ async function check(browserType,name,origin){
       const context=await browser.newContext({viewport:{width:375,height:667},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       const page=await context.newPage(),errors=[];
       page.on('pageerror',e=>errors.push(e.message));
+      await context.addInitScript(()=>{
+        const Audio=window.AudioContext||window.webkitAudioContext;
+        const audit=window.tetrisAudioAudit={contexts:[],notes:0,live:0};
+        if(!Audio)return;
+        class ObservedAudio extends Audio {
+          constructor(...args){super(...args);audit.contexts.push(this)}
+          createOscillator(){const o=super.createOscillator(),start=o.start.bind(o);o.start=(...args)=>{start(...args);audit.notes++;audit.live++;o.addEventListener('ended',()=>audit.live--,{once:true})};return o}
+        }
+        window.AudioContext=ObservedAudio;
+      });
       await context.addInitScript(({palette,theme})=>{localStorage.setItem('school-palette-0',palette);localStorage.setItem('school-theme-0',theme);localStorage.setItem('school-active-child','0')},{palette,theme});
       await page.goto(origin);
       const battery=page.locator('.charge-value'),game=page.locator('.school-tetris');
       await battery.waitFor();
       const open=async()=>{const r=await battery.boundingBox();for(let i=0;i<3;i++){await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);if(i<2)assert.equal(await game.count(),0)}await game.waitFor()};
       await open();
-      const layout=await game.evaluate(el=>({scroll:el.scrollHeight,height:el.clientHeight,controls:[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,bottom:r.bottom}}),board:el.querySelector('#tg-board').getBoundingClientRect().toJSON()}));
+      assert.equal(await game.locator('.tc').isVisible(),false);
+      const field=game.locator('#tg-board');
+      const gestureLayout=await game.evaluate(el=>({scroll:el.scrollHeight,height:el.clientHeight,board:el.querySelector('#tg-board').getBoundingClientRect().toJSON()}));
+      assert.ok(gestureLayout.scroll<=gestureLayout.height+1,JSON.stringify(gestureLayout));
+      assert.ok(Math.abs(gestureLayout.board.height/gestureLayout.board.width-2)<.05,JSON.stringify(gestureLayout));
+      assert.ok(gestureLayout.board.bottom<=667);
+      
+      const initial=await field.evaluate(c=>c.toDataURL());
+      if(name==='chromium'){
+        const session=await context.newCDPSession(page),r=await field.boundingBox(),x=r.x+r.width/2,y=r.y+60;
+        await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+        await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-r.width/5,y}]});
+        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await session.detach();
+      }else await field.evaluate((el)=>{const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+60;for(const [type,dx] of [['pointerdown',0],['pointermove',-r.width/5],['pointerup',-r.width/5]])el.dispatchEvent(new PointerEvent(type,{pointerId:1,pointerType:'touch',isPrimary:true,clientX:x+dx,clientY:y,button:0,bubbles:true}))});
+      assert.notEqual(await field.evaluate(c=>c.toDataURL()),initial);
+      // A fast vertical flick must lock exactly one piece; slow drag must score only soft-drop points.
+      const flick=async(dy,delay=0)=>field.evaluate(async(el,{dy,delay})=>{const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+60;const fire=(type,offset)=>el.dispatchEvent(new PointerEvent(type,{pointerId:2,pointerType:'touch',isPrimary:true,clientX:x,clientY:y+offset,button:0,bubbles:true}));fire('pointerdown',0);if(delay)await new Promise(r=>setTimeout(r,delay));fire('pointermove',dy);fire('pointerup',dy)},{dy,delay});
+      await flick(90);
+      assert.ok(Number(await game.locator('#tg-score').textContent())>=30);
+      const softBefore=Number(await game.locator('#tg-score').textContent());
+      await flick(gestureLayout.board.width/5+1,260);
+      assert.equal(Number(await game.locator('#tg-score').textContent()),softBefore+2);
+      await page.screenshot({path:path.join(out,name+'-'+palette+'-'+theme+'-gestures.png')});
+      await game.locator('[data-t=pause]').tap();
+      assert.equal(await game.locator('#tg-status').textContent(),'Пауза');
+      await game.locator('[data-t=mode]').tap();
+      await game.locator('[data-t=pause]').tap();
+      assert.equal(await game.locator('.tc').isVisible(),true);
+      const layout=await game.evaluate(el=>({scroll:el.scrollHeight,height:el.clientHeight,controls:[...el.querySelectorAll('button')].filter(b=>b.getClientRects().length).map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height,bottom:r.bottom}}),board:el.querySelector('#tg-board').getBoundingClientRect().toJSON()}));
       assert.ok(layout.scroll<=layout.height+1,JSON.stringify(layout));
       assert.ok(layout.controls.every(b=>b.w>=44&&b.h>=44&&b.bottom<=667),JSON.stringify(layout));
       assert.ok(Math.abs(layout.board.height/layout.board.width-2)<.05,JSON.stringify(layout.board));
@@ -35,6 +74,8 @@ async function check(browserType,name,origin){
       assert.notEqual(await board.evaluate(c=>c.toDataURL()),before);
       await game.locator('[data-t=drop]').tap();
       assert.ok(Number(await game.locator('#tg-score').textContent())>0);
+      await page.waitForFunction(()=>window.tetrisAudioAudit.contexts.some(c=>c.state==='running'));
+      await page.waitForFunction(()=>window.tetrisAudioAudit.notes>0);
       const best=await game.locator('#tg-best').textContent();
       await game.locator('[data-t=pause]').tap();assert.equal(await game.locator('#tg-status').textContent(),'Пауза');
       const pausedScore=await game.locator('#tg-score').textContent();
@@ -44,8 +85,13 @@ async function check(browserType,name,origin){
       await game.locator('[data-t=drop]').tap();
       await page.screenshot({path:path.join(out,name+'-'+palette+'-'+theme+'.png')});
       await game.locator('[data-t=mute]').tap();assert.equal(await game.locator('[data-t=mute]').getAttribute('aria-pressed'),'true');
+      await page.waitForFunction(()=>window.tetrisAudioAudit.live===0);
+      const mutedNotes=await page.evaluate(()=>window.tetrisAudioAudit.notes);
+      await game.locator('[data-t=drop]').tap();
+      assert.equal(await page.evaluate(()=>window.tetrisAudioAudit.notes),mutedNotes);
       await game.locator('[data-t=exit]').tap();await game.waitFor({state:'detached'});
-      await open();assert.ok(Number(await game.locator('#tg-best').textContent())>=Number(best));
+      await page.waitForFunction(()=>window.tetrisAudioAudit.contexts.every(c=>c.state==='closed'));
+      await open();assert.equal(await game.locator('.tc').isVisible(),true);assert.ok(Number(await game.locator('#tg-best').textContent())>=Number(best));
       assert.equal(await game.locator('[data-t=mute]').getAttribute('aria-pressed'),'true');
       await game.locator('[data-t=drop]').tap();
       const restartScore=await game.locator('#tg-score').textContent();
@@ -60,6 +106,7 @@ async function check(browserType,name,origin){
       await context.setOffline(true);
       await page.reload();await battery.waitFor();await open();
       assert.equal(await game.locator('[data-t=mute]').getAttribute('aria-pressed'),'true');
+      assert.equal(await game.locator('.tc').isVisible(),true);
       await game.locator('[data-t=exit]').tap();await game.waitFor({state:'detached'});
       // Switch children through the real profile UI, not through game internals.
       await page.locator('#profile').tap();
@@ -67,6 +114,7 @@ async function check(browserType,name,origin){
       await page.locator('#profile').tap();await battery.waitFor();await open();
       assert.equal(await game.locator('#tg-best').textContent(),'0');
       assert.equal(await game.locator('[data-t=mute]').getAttribute('aria-pressed'),'false');
+      assert.equal(await game.locator('.tc').isVisible(),false);
       await game.locator('[data-t=exit]').tap();await game.waitFor({state:'detached'});
       assert.deepEqual(errors,[]);
       console.log(name,palette,theme,'PASS',layout.board.width,layout.board.height);
@@ -75,3 +123,4 @@ async function check(browserType,name,origin){
   }finally{await browser.close()}
 }
 (async()=>{await fs.mkdir(out,{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port+'/';try{await check(chromium,'chromium',origin);await check(webkit,'webkit',origin)}finally{server.close()}})().catch(e=>{console.error(e);process.exitCode=1});
+

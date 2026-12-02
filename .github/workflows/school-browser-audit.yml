@@ -13,7 +13,9 @@ permissions:
 jobs:
   browser-audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,10 +23,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install Playwright and Chromium
+      - name: Trust checked-out workspace inside container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install matching Playwright package
         run: |
           npm install --no-save --no-package-lock playwright@1.58.2
-          npx playwright install --with-deps chromium webkit
+          npx playwright --version
+          node -e "const {chromium,webkit}=require('playwright'); (async()=>{for(const type of [chromium,webkit]){const browser=await type.launch();await browser.close();}})().catch(e=>{console.error(e);process.exit(1)})"
       - name: Start local read-only web server
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/school-audit-server.log 2>&1 &

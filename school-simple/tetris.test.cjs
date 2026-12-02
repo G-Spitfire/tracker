@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Engine}=require('./tetris.js');
+const {Engine,Gesture,SoundGate}=require('./tetris.js');
 test('seven-bag contains each piece once',()=>{const g=new Engine();g.bag=[];for(let i=0;i<5;i++)assert.equal(new Set(Array.from({length:7},()=>g.pick())).size,7)});
 test('wall and floor collisions; hard drop scores and spawns',()=>{const g=new Engine();while(g.move(-1));assert.equal(g.move(-1),false);const y=g.ghost();assert.ok(y>0);g.drop();assert.equal(g.score,y*2);assert.equal(g.p.y,0);assert.equal(g.board.flat().filter(Boolean).length,4)});
 test('floor kick rotates horizontal I without leaving board',()=>{const g=new Engine();g.p={id:0,m:[[1,1,1,1]],x:3,y:19};assert.ok(g.rotate());assert.ok(g.fits(g.p.m,g.p.x,g.p.y));assert.equal(g.p.m.length,4)});
@@ -10,3 +10,11 @@ test('soft drop advances one cell and scores one point',()=>{const g=new Engine(
 test('ghost stops above an occupied cell',()=>{const g=new Engine();g.p={id:1,m:[[1,1],[1,1]],x:4,y:0};g.board[17][4]=2;assert.equal(g.ghost(),15);assert.equal(g.p.y,0)});
 test('blocked rotation does not mutate active piece',()=>{const g=new Engine();g.p={id:0,m:[[1,1,1,1]],x:3,y:0};g.board[1].fill(2);const before=JSON.stringify(g.p);assert.equal(g.rotate(),false);assert.equal(JSON.stringify(g.p),before)});
 test('next figure becomes active on lock',()=>{const g=new Engine();const next=g.next;g.drop();assert.equal(g.p.id,next)});
+test('tap rotates once, tiny jitter does not drag',()=>{const s=new Gesture(0,0,0,25);assert.deepEqual(s.move(3,4,40),[]);assert.deepEqual(s.end(3,4,80),['rotate'])});
+test('horizontal swipe moves accurately and reverses',()=>{const s=new Gesture(0,0,0,25);assert.deepEqual(s.move(14,1,30),['right']);assert.deepEqual(s.move(64,2,80),['right','right']);assert.deepEqual(s.end(39,2,100),['left'])});
+test('fast downward flick commits exactly one hard drop',()=>{const s=new Gesture(0,0,0,25);assert.deepEqual(s.move(0,50,100),[]);assert.deepEqual(s.end(0,90,190),['drop'])});
+test('slow downward drag is soft drop only',()=>{const s=new Gesture(0,0,0,25);assert.deepEqual(s.move(1,50,240),['down','down']);assert.deepEqual(s.end(1,75,300),['down'])});
+test('upward and diagonal swipes cannot accidentally hard drop',()=>{assert.deepEqual(new Gesture(0,0,0,25).end(0,-90,100),[]);assert.deepEqual(new Gesture(0,0,0,25).end(60,65,100),[])});
+test('long press is not rotation',()=>{assert.deepEqual(new Gesture(0,0,0,25).end(0,0,500),[])});
+test('celebrations survive minor and landing sounds, next celebration wins',()=>{const g=new SoundGate();assert.equal(g.allow('four',0,400),true);assert.equal(g.allow('move',100,40),false);assert.equal(g.allow('land',200,100),false);assert.equal(g.allow('record',220,500),true);assert.equal(g.allow('move',800,40),true);assert.equal(g.allow('rotate',820,40),false);g.reset();assert.equal(g.allow('move',821,40),true)});
+
