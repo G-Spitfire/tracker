@@ -23,6 +23,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Trust checked-out workspace inside container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install matching Playwright package
         run: |
           npm install --no-save --no-package-lock playwright@1.58.2
