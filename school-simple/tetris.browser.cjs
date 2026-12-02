@@ -60,6 +60,7 @@ async function check(browserType,name,origin){
       assert.equal(Number(await game.locator('#tg-score').textContent()),softBefore+2);
       await page.screenshot({path:path.join(out,name+'-'+palette+'-'+theme+'-gestures.png')});
       await game.locator('[data-t=pause]').tap();
+      assert.equal(await game.locator('#tg-status').textContent(),'Пауза');
       await game.locator('[data-t=mode]').tap();
       await game.locator('[data-t=pause]').tap();
       assert.equal(await game.locator('.tc').isVisible(),true);
