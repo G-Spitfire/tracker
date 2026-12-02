@@ -15,6 +15,37 @@ const server=http.createServer(async(req,res)=>{
 async function check(browserType,name,origin){
   const browser=await browserType.launch();
   try{
+    // Exercise access through real UI in a fresh context, without preauthorizing it.
+    {
+      const c=await browser.newContext({viewport:{width:375,height:667},isMobile:true,hasTouch:true});
+      const p=await c.newPage();
+      await p.clock.setFixedTime(new Date('2026-12-02T12:00:00+03:00'));
+      await p.goto(origin);
+      const child=i=>p.locator('[data-action=child][data-value="'+i+'"]');
+      const pin=async code=>{await p.locator('#school-pin').fill(code);await p.locator('button[form=school-pin-form]').click()};
+      await child(0).click();await pin('0000');await p.locator('#school-pin-error').getByText('Неверный PIN-код').waitFor();
+      await pin('2746');await p.locator('.charge-value').waitFor();
+      await p.reload();await p.locator('.charge-value').waitFor();
+      await p.locator('#profile').click();await child(1).click();
+      await p.locator('[data-action=close-detail]').click();await p.waitForFunction(()=>!document.querySelector('.detail-overlay'));
+      assert.equal(await p.evaluate(()=>state.child),0);
+      await p.locator('[data-value=settings]').click();await p.locator('[data-action=parent-access]').click();await pin('1313');
+      await p.locator('.charge-value').waitFor();await p.locator('#profile').click();await child(1).click();
+      assert.equal(await p.evaluate(()=>state.child),1);
+      await p.reload();await p.locator('.charge-value').waitFor();assert.equal(await p.evaluate(()=>parentAccess&&state.child===1),true);
+      await p.locator('#profile').click();await p.locator('[data-value=settings]').click();await p.locator('[data-action=parent-access]').click();
+      await p.locator('.charge-value').waitFor();assert.equal(await p.evaluate(()=>!parentAccess&&state.child===0),true);
+      await p.locator('#profile').click();await child(1).click();await pin('5839');await p.locator('.charge-value').waitFor();
+      assert.equal(await p.evaluate(()=>state.child),1);
+      for(const pct of [null,0,65,69,70,71,100]){
+        await p.evaluate(n=>{kids[state.child].subjects=[{name:'Test',grades:(n===null?[]:Array.from({length:100},(_,i)=>({date:'2026-11-19',value:i<n?5:3}))).concat([{date:'2026-09-10',value:5}])}];state.quarter='1';render()},pct);
+        assert.equal(await p.evaluate(()=>tetrisAccess()),pct);
+        const b=await p.locator('.charge-value').boundingBox();for(let i=0;i<3;i++)await p.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+        if(pct===null||pct<70){await p.getByRole('dialog',{name:'Тетрис пока недоступен'}).waitFor();if(pct!==null)assert.ok((await p.locator('.detail-overlay').textContent()).includes(String(70-pct)+' п. п.'));await p.locator('[data-action=close-detail]').click();await p.waitForFunction(()=>!document.querySelector('.detail-overlay'))}
+        else{await p.locator('.school-tetris').waitFor();await p.locator('[data-t=exit]').tap();await p.locator('.school-tetris').waitFor({state:'detached'})}
+      }
+      console.log(name,'PROFILE AND CHARGE ACCESS PASS');await c.close();
+    }
     for(const [palette,theme] of [['classic','light'],['classic','dark'],['lavender','light'],['lavender','dark'],['rose','light'],['rose','dark']]){
       const context=await browser.newContext({viewport:{width:375,height:667},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       const page=await context.newPage(),errors=[];
