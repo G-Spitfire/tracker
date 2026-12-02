@@ -1,10 +1,10 @@
-const CACHE_NAME = "school-shell-v1.33.81-revision2";
+const CACHE_NAME = "school-shell-v1.33.82-tetris-safe-area";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=1.33.81",
-  "./themes.css?v=1.33.81",
-  "./analytics.js?v=1.33.81",
+  "./styles.css?v=1.33.82",
+  "./themes.css?v=1.33.82",
+  "./analytics.js?v=1.33.82",
   "./tetris.js",
   "./manifest.webmanifest",
   "./version.json",
