@@ -19,6 +19,16 @@ async function check(browserType,name,origin){
       const context=await browser.newContext({viewport:{width:375,height:667},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       const page=await context.newPage(),errors=[];
       page.on('pageerror',e=>errors.push(e.message));
+      await context.addInitScript(()=>{
+        const Audio=window.AudioContext||window.webkitAudioContext;
+        const audit=window.tetrisAudioAudit={contexts:[],notes:0,live:0};
+        if(!Audio)return;
+        class ObservedAudio extends Audio {
+          constructor(...args){super(...args);audit.contexts.push(this)}
+          createOscillator(){const o=super.createOscillator(),start=o.start.bind(o);o.start=(...args)=>{start(...args);audit.notes++;audit.live++;o.addEventListener('ended',()=>audit.live--,{once:true})};return o}
+        }
+        window.AudioContext=ObservedAudio;
+      });
       await context.addInitScript(({palette,theme})=>{localStorage.setItem('school-palette-0',palette);localStorage.setItem('school-theme-0',theme);localStorage.setItem('school-active-child','0')},{palette,theme});
       await page.goto(origin);
       const battery=page.locator('.charge-value'),game=page.locator('.school-tetris');
@@ -57,6 +67,8 @@ async function check(browserType,name,origin){
       assert.notEqual(await board.evaluate(c=>c.toDataURL()),before);
       await game.locator('[data-t=drop]').tap();
       assert.ok(Number(await game.locator('#tg-score').textContent())>0);
+      await page.waitForFunction(()=>window.tetrisAudioAudit.contexts.some(c=>c.state==='running'));
+      await page.waitForFunction(()=>window.tetrisAudioAudit.notes>0);
       const best=await game.locator('#tg-best').textContent();
       await game.locator('[data-t=pause]').tap();assert.equal(await game.locator('#tg-status').textContent(),'Пауза');
       const pausedScore=await game.locator('#tg-score').textContent();
@@ -66,7 +78,12 @@ async function check(browserType,name,origin){
       await game.locator('[data-t=drop]').tap();
       await page.screenshot({path:path.join(out,name+'-'+palette+'-'+theme+'.png')});
       await game.locator('[data-t=mute]').tap();assert.equal(await game.locator('[data-t=mute]').getAttribute('aria-pressed'),'true');
+      await page.waitForFunction(()=>window.tetrisAudioAudit.live===0);
+      const mutedNotes=await page.evaluate(()=>window.tetrisAudioAudit.notes);
+      await game.locator('[data-t=drop]').tap();
+      assert.equal(await page.evaluate(()=>window.tetrisAudioAudit.notes),mutedNotes);
       await game.locator('[data-t=exit]').tap();await game.waitFor({state:'detached'});
+      await page.waitForFunction(()=>window.tetrisAudioAudit.contexts.every(c=>c.state==='closed'));
       await open();assert.equal(await game.locator('.tc').isVisible(),true);assert.ok(Number(await game.locator('#tg-best').textContent())>=Number(best));
       assert.equal(await game.locator('[data-t=mute]').getAttribute('aria-pressed'),'true');
       await game.locator('[data-t=drop]').tap();
