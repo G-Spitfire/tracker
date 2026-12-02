@@ -173,51 +173,54 @@
   }
   function analyticsWeeks(now,period){
     const {from,to}=analyticsRange(now,period),out=[];
-    // Assign each full week to its Sunday; never prorate a week at a month boundary.
     for(let start=monday(from);start<=to;start=add(start,7)){
       const end=add(start,6);
-      if(end<from||end>to||start>now)continue;
-      out.push({from:start,to:end,open:end>=now,asOf:end<now?end:now});
+      out.push({from:start,to:end,open:start<=now&&end>=now,future:start>now,asOf:end<now?end:now,belongs:end>=from&&end<=to});
     }
-    // A current week crossing into the next month is still shown, explicitly provisional.
-    const current=monday(now);
-    if(now>=from&&now<=to&&!out.some(w=>w.from===current))out.push({from:current,to:add(current,6),open:true,asOf:now});
     return out;
+  }
+  const activityAvailable=(s,d,hs=s.habits)=>hs.filter(h=>active(h,d)||(config(h,d)&&val(s,h,d)>0)).length;
+  const activityFraction=(s,d,hs=s.habits)=>fraction(activeCount(s,d,hs),activityAvailable(s,d,hs));
+  function activityDays(s,now,period,hs=s.habits){
+    const {from,to}=analyticsRange(now,period),last=to<now?to:now,days=[];
+    for(let d=from;d<=last;d=add(d,1))if(activityAvailable(s,d,hs))days.push(d);
+    return {days,count:days.filter(d=>activeCount(s,d,hs)>0).length};
   }
   function analyticsSeries(s,now,period,hs=s.habits){
     if(period===7)return range(monday(now),7).map(d=>({from:d,to:d,open:d===now,future:d>now,p:d>now?null:dayProgress(s,d,hs)}));
-    return analyticsWeeks(now,period).map(w=>({...w,p:weekProgress(s,w.asOf,hs)}));
+    return analyticsWeeks(now,period).map(w=>({...w,p:w.future?null:weekProgress(s,w.asOf,hs)}));
   }
   function analyticsHabit(s,h,now,period){
     const {from,to}=analyticsRange(now,period),last=to<now?to:now;
-    const days=last<from?[]:range(from,Math.round((parse(last)-parse(from))/86400000)+1);
-    const fixed=days.filter(d=>scheduled(h,d));
-    const fixedScore=mean(fixed.map(d=>fraction(val(s,h,d),config(h,d).goal)));
-    // Include weekly goals only for closed weeks, and only their flexible segments.
-    const closed=analyticsWeeks(now,period).filter(w=>!w.open);
-    const flexible=[];
-    for(const w of closed){
+    const days=[];for(let d=from;d<=last;d=add(d,1))days.push(d);
+    let earned=0,weight=0;
+    const groupsTotal=new Map();
+    const addTotal=(v,actual,goal,legacy=false)=>{
+      const type=legacy?"check":(v.type||h.type),unit=type==="count"?(v.unit??h.unit??"ед."):"";
+      const key=JSON.stringify([type,unit]),g=groupsTotal.get(key)||{type,unit,actual:0,goal:0};
+      g.actual+=actual;g.goal+=goal;groupsTotal.set(key,g);
+    };
+    for(const d of days.filter(d=>d<now&&scheduled(h,d))){const v=config(h,d),n=val(s,h,d);earned+=fraction(n,v.goal);weight++;addTotal(v,n,v.goal);}
+    for(const w of analyticsWeeks(now,period).filter(w=>!w.open&&!w.future&&w.belongs)){
       const groups=new Map();
       for(const d of range(w.from,7)){
         if(!active(h,d))continue;
         const v=config(h,d);if(v.schedule!=="weekly")continue;
         if(!groups.has(v))groups.set(v,[]);groups.get(v).push(d);
       }
-      let earned=0,weight=0;
       for(const [v,ds] of groups){
-        const check=(v.type||h.type)==="check";
-        const goal=v.weeklyTarget!==undefined?(check?Math.min(ds.length,Math.ceil(v.weeklyTarget*ds.length/7)):v.weeklyTarget*ds.length/7):Math.min(v.frequency,ds.length);
-        const actual=ds.reduce((n,d)=>n+(v.weeklyTarget===undefined?Number(complete(s,h,d)):check?Math.min(1,val(s,h,d)):val(s,h,d)),0);
-        if(goal>0){earned+=fraction(actual,goal)*ds.length;weight+=ds.length;}
+        const check=(v.type||h.type)==="check",legacy=v.weeklyTarget===undefined;
+        const goal=!legacy?(check?Math.min(ds.length,Math.ceil(v.weeklyTarget*ds.length/7)):v.weeklyTarget*ds.length/7):Math.min(v.frequency,ds.length);
+        const actual=ds.reduce((n,d)=>n+(legacy?Number(complete(s,h,d)):check?Math.min(1,val(s,h,d)):val(s,h,d)),0);
+        if(goal>0){earned+=fraction(actual,goal)*ds.length;weight+=ds.length;addTotal(v,actual,goal,legacy);}
       }
-      if(weight)flexible.push({p:earned/weight,weight});
     }
-    const weight=fixed.length+flexible.reduce((n,x)=>n+x.weight,0);
-    const p=weight?((fixedScore||0)*fixed.length+flexible.reduce((n,x)=>n+x.p*x.weight,0))/weight:null;
-    const series=analyticsSeries(s,now,period,[h]);
-    // For weekly-only habits, the week view mini-chart shows actual recorded volume, not an invented daily quota.
+    const p=weight?earned/weight:null,series=analyticsSeries(s,now,period,[h]);
     const actualDays=days.map(d=>({d,value:val(s,h,d)}));
-    return {p,series,actualDays,hasOpen:analyticsWeeks(now,period).some(w=>w.open&&range(w.from,7).some(d=>d<=now&&active(h,d)&&config(h,d).schedule==="weekly"))};
+    const todayGoal=scheduled(h,now)?{actual:val(s,h,now),goal:config(h,now).goal,type:config(h,now).type||h.type,unit:config(h,now).unit??h.unit??""}:null;
+    const current=active(h,now)&&config(h,now).schedule==="weekly";
+    const currentGoal=current?(weekAmount(s,h,now)||weekly(s,h,now)):null;
+    return {p,series,actualDays,totals:[...groupsTotal.values()],todayGoal,currentGoal,hasOpen:analyticsWeeks(now,period).some(w=>w.open&&range(w.from,7).some(d=>d<=now&&active(h,d)&&config(h,d).schedule==="weekly"))};
   }
   const record = x => !!x && typeof x === "object" && !Array.isArray(x);
   function valid(s) {
@@ -307,7 +310,7 @@
     pct,
     stats,
     valid,
-    fraction, mean, dayProgress, activeCount, weekHabit, weekProgress, weekAmount, periodHabit, periodProgress, analyticsRange, analyticsWeeks, analyticsSeries, analyticsHabit,
+    fraction, mean, dayProgress, activeCount, weekHabit, weekProgress, weekAmount, periodHabit, periodProgress, analyticsRange, analyticsWeeks, analyticsSeries, analyticsHabit, activityAvailable, activityFraction, activityDays,
   };
   if (typeof module !== "undefined") module.exports = g.Core;
 })(globalThis);
