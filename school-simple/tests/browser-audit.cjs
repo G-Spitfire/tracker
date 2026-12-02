@@ -54,6 +54,7 @@ async function run() {
   for(const size of sizes) {
    const context=await browser.newContext({viewport:{width:size.width,height:size.height},deviceScaleFactor:2,isMobile:size.width<600,hasTouch:size.width<600,serviceWorkers:'block'});
    const page=await context.newPage();
+ await page.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','0');localStorage.setItem('school-parent-access-v1','1')});
    const errors=[];
    page.on('pageerror',err=>errors.push(err.message));
    await page.route('**/school-sync-client.js',route=>route.fulfill({
