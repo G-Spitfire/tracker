@@ -48,6 +48,11 @@ async function check(browserType,name,origin){
       await open();assert.ok(Number(await game.locator('#tg-best').textContent())>=Number(best));
       assert.equal(await game.locator('[data-t=mute]').getAttribute('aria-pressed'),'true');
       await game.locator('[data-t=drop]').tap();
+      const restartScore=await game.locator('#tg-score').textContent();
+      page.once('dialog',d=>d.dismiss());
+      await game.locator('[data-t=restart]').tap();
+      assert.equal(await game.locator('#tg-score').textContent(),restartScore);
+      page.once('dialog',d=>d.accept());
       await game.locator('[data-t=restart]').tap();assert.equal(await game.locator('#tg-score').textContent(),'0');
       await game.locator('[data-t=exit]').tap();await game.waitFor({state:'detached'});
       await page.evaluate(()=>navigator.serviceWorker.ready);
