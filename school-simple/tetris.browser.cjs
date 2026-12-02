@@ -22,7 +22,7 @@ async function check(browserType,name,origin){
       await p.clock.setFixedTime(new Date('2026-12-02T12:00:00+03:00'));
       await p.goto(origin);
       const child=i=>p.locator('[data-action=child][data-value="'+i+'"]');
-      const pin=async code=>{await p.locator('#school-pin').fill(code);await p.locator('button[form=school-pin-form]').click()};
+      const pin=async code=>{for(const digit of code)await p.locator('[data-pin-key="'+digit+'"]').click()};
       await child(0).click();await pin('0000');await p.locator('#school-pin-error').filter({hasText:'Неверный PIN-код'}).waitFor();
       await pin('2746');await p.locator('.charge-value').waitFor();
       await p.reload();await p.locator('.charge-value').waitFor();
@@ -37,6 +37,11 @@ async function check(browserType,name,origin){
       await p.locator('.charge-value').waitFor();assert.equal(await p.evaluate(()=>!parentAccess&&state.child===0),true);
       await p.locator('#profile').click();await child(1).click();await pin('5839');await p.locator('.charge-value').waitFor();
       assert.equal(await p.evaluate(()=>state.child),1);
+      await p.locator('#profile').click();await p.locator('[data-value=settings]').click();await p.locator('[data-action=profile-logout]').click();
+      await child(1).waitFor();await p.reload();await child(1).waitFor();
+      assert.equal(await p.evaluate(()=>hasProfileAccess()),false);
+      await child(1).click();await p.locator('[data-pin-key="5"]').click();await p.locator('[data-pin-key="del"]').click();assert.equal(await p.locator('.pin-dots .filled').count(),0);
+      await pin('5839');await p.locator('.charge-value').waitFor();
       for(const pct of [null,0,65,69,70,71,100]){
         await p.evaluate(n=>{kids[state.child].subjects=[{name:'Test',grades:(n===null?[]:Array.from({length:100},(_,i)=>({date:'2026-11-19',value:i<n?5:3}))).concat([{date:'2026-09-10',value:5}])}];state.quarter='1';render()},pct);
         assert.equal(await p.evaluate(()=>tetrisAccess()),pct);
