@@ -23,7 +23,7 @@ async function check(browserType,name,origin){
       await p.goto(origin);
       const child=i=>p.locator('[data-action=child][data-value="'+i+'"]');
       const pin=async code=>{await p.locator('#school-pin').fill(code);await p.locator('button[form=school-pin-form]').click()};
-      await child(0).click();await pin('0000');await p.locator('#school-pin-error').getByText('Неверный PIN-код').waitFor();
+      await child(0).click();await pin('0000');await p.locator('#school-pin-error').filter({hasText:'Неверный PIN-код'}).waitFor();
       await pin('2746');await p.locator('.charge-value').waitFor();
       await p.reload();await p.locator('.charge-value').waitFor();
       await p.locator('#profile').click();await child(1).click();
