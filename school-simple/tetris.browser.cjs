@@ -5,7 +5,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const http=require('node:http');
 const out=path.resolve('tetris-screenshots');
-const fixture={schemaVersion:1,children:{polina:{marks:[]},matvey:{marks:[]}}};
+const fixture={schemaVersion:1,children:{polina:{marks:[{subjectId:'m',subject:'Math',value:5,date:'2026-11-19'}]},matvey:{marks:[{subjectId:'m',subject:'Math',value:5,date:'2026-11-19'}]}}};
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':url.pathname.slice(1);
@@ -18,6 +18,7 @@ async function check(browserType,name,origin){
     for(const [palette,theme] of [['classic','light'],['classic','dark'],['lavender','light'],['lavender','dark'],['rose','light'],['rose','dark']]){
       const context=await browser.newContext({viewport:{width:375,height:667},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       const page=await context.newPage(),errors=[];
+ await page.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','0');localStorage.setItem('school-parent-access-v1','1')});
       page.on('pageerror',e=>errors.push(e.message));
       await context.addInitScript(()=>{
         const Audio=window.AudioContext||window.webkitAudioContext;
@@ -30,7 +31,7 @@ async function check(browserType,name,origin){
         window.AudioContext=ObservedAudio;
       });
       await context.addInitScript(({palette,theme})=>{localStorage.setItem('school-palette-0',palette);localStorage.setItem('school-theme-0',theme);localStorage.setItem('school-active-child','0')},{palette,theme});
-      await page.goto(origin);
+      await page.clock.setFixedTime(new Date('2026-12-02T12:00:00+03:00'));await page.goto(origin);
       const battery=page.locator('.charge-value'),game=page.locator('.school-tetris');
       await battery.waitFor();
       const open=async()=>{const r=await battery.boundingBox();for(let i=0;i<3;i++){await page.touchscreen.tap(r.x+r.width/2,r.y+r.height/2);if(i<2)assert.equal(await game.count(),0)}await game.waitFor()};
