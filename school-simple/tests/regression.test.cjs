@@ -195,6 +195,24 @@ test('line selections are per child, default overall, reject invalid values',()=
  store['school-chart-lines-1']='000';
  assert.equal(vm.runInContext('childChartLines(1)',c),'100');
 });
+test('new shell remains usable if cached analytics exposes only old API',()=>{
+ const c=setup({SchoolAnalytics:{overallAverage:require('../analytics.js').overallAverage}});
+ c.kids[0].subjects=[{name:'A',grades:[{value:5,date:'2026-11-10'},{value:3,date:'2026-11-11'}]}];
+ const html=vm.runInContext('home()',c);
+ assert.match(html,/data-charge="50"/);
+ assert.match(html,/class="chart-curve"/);
+});
+test('legacy line mask migrates once to active child only',()=>{
+ const store={'school-chart-lines-v2':'101'};
+ const c=setup({readSetting:(key,fallback)=>store[key]??fallback});
+ c.saveSetting=(key,value)=>{store[key]=value};
+ vm.runInContext('migrateChartLines(1)',c);
+ assert.equal(store['school-chart-lines-0'],'100');
+ assert.equal(store['school-chart-lines-1'],'101');
+ vm.runInContext("saveChartLines(1,'010');migrateChartLines(0)",c);
+ assert.equal(store['school-chart-lines-0'],'100');
+ assert.equal(store['school-chart-lines-1'],'010');
+});
 test('weekly chart: five days, lesson-time order, remarks, quarter bounds and empty week',()=>{
  const c=setup();
  c.kids[0].subjects=[{name:'A',grades:[{value:2,date:'2026-11-19',lessonId:'1',remarks:[{comment:'note'}]},{value:5,date:'2026-11-19',lessonId:'9'},{value:4,date:'2026-11-21'}]}];

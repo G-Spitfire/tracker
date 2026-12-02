@@ -6,7 +6,7 @@
 <script src="./assets/icons.js"></script>
 
 <script src="./school-sync-client.js"></script>
-<script src="./analytics.js"></script>
+<script src="./analytics.js?v=1.33.81"></script>
 <script>
 const TODAY=new Date();TODAY.setHours(12,0,0,0);const iso=d=>{let x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};const offset=n=>{let d=new Date(TODAY);d.setDate(d.getDate()+n);return iso(d)};const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const SCHOOL_QUARTERS=[{start:'2026-09-01',end:'2026-10-23'},{start:'2026-11-04',end:'2026-12-30'},{start:'2027-01-11',end:'2027-03-26'},{start:'2027-04-05',end:'2027-05-26'}];
 const currentQuarter=()=>{const d=iso(TODAY);const active=SCHOOL_QUARTERS.findIndex(q=>d>=q.start&&d<=q.end);if(active>=0)return String(active+1);let last=-1;for(let i=0;i<SCHOOL_QUARTERS.length;i++){if(d>SCHOOL_QUARTERS[i].end)last=i}return String(last>=0?last+1:1)};
@@ -103,7 +103,12 @@ function applyDiary(data,source='network'){
  dataSource=source==='cache'?'cached':'live';diaryUpdatedAt=data.generatedAt||null;syncWarning=null;
 }
 
-function cumulativeAverage(subjects,range,until){return SchoolAnalytics.cumulativeAverage(subjects,range,until)}
+// Compatibility during a partial PWA update: old cached analytics only exports overallAverage.
+function cumulativeAverage(subjects,range,until){
+ if(typeof SchoolAnalytics!=='undefined'&&SchoolAnalytics.cumulativeAverage)return SchoolAnalytics.cumulativeAverage(subjects,range,until);
+ const averages=subjects.map(s=>s.grades.filter(g=>g.date>=range.start&&g.date<=range.end&&g.date<=until)).filter(g=>g.length).map(g=>mean(g.map(x=>x.value)));
+ return averages.length?mean(averages):null;
+}
 function dailyDynamics(subjects,today=TODAY,range=quarterRange(state.quarter)){
  const d=new Date(today);d.setDate(d.getDate()-1);
  const cutoff=iso(d),previous=cumulativeAverage(subjects,range,cutoff),current=cumulativeAverage(subjects,range,iso(today));
@@ -121,12 +126,13 @@ const childPalette=i=>validPalette(readSetting('school-palette-'+i,'classic'));
 const validChartMask=v=>/^[01]{3}$/.test(v)&&v!=='000'?v:'100';
 function childChartLines(i){return validChartMask(readSetting('school-chart-lines-'+i,'100'))}
 function saveChartLines(i,mask){saveSetting('school-chart-lines-'+i,validChartMask(mask))}
+function migrateChartLines(active){if(readSetting('school-chart-lines-migrated',''))return;for(const i of [0,1])if(!readSetting('school-chart-lines-'+i,''))saveChartLines(i,i===active?readSetting('school-chart-lines-v2','100'):'100');saveSetting('school-chart-lines-migrated','1')}
 function themePicker(){return '<div class="theme-picker">'+paletteOptions.map(([id,label])=>'<button type="button" data-action="palette" data-value="'+id+'" aria-pressed="'+(state.palette===id)+'" class="theme-choice '+(state.palette===id?'active':'')+'"><span class="theme-swatch" data-swatch="'+id+'" aria-hidden="true"></span>'+label+'</button>').join('')+'</div><div class="theme-mode-label">Режим</div>'+'<div class="theme-mode-icons">'+themeOptions.map(([id,label])=>'<button data-action="theme" data-value="'+id+'" aria-label="'+label+'" aria-pressed="'+(state.theme===id)+'">'+settingsIcon(id)+'</button>').join('')+'</div>';}
 let state={tab:'home',child:readSetting('school-active-child','0')==='1'?1:0,gradesView:'grades',quarter:currentQuarter(),testsOnly:false,homeworkOnly:false,twosOnly:false,chart:'line',chartLines:childChartLines(readSetting('school-active-child','0')==='1'?1:0),hw:'tomorrow',date:iso(TODAY),week:0,palette:childPalette(readSetting('school-active-child','0')==='1'?1:0),theme:childTheme(readSetting('school-active-child','0')==='1'?1:0),motion:true,motionCharts:readSetting('school-motion-charts','on')!=='off',motionKpi:readSetting('school-motion-kpi','on')!=='off',returnTab:'home'};
 for(const i of [0,1])saveSetting('school-theme-'+i,childTheme(i));
-if(!readSetting('school-chart-lines-migrated','')){for(const i of [0,1])if(!readSetting('school-chart-lines-'+i,''))saveChartLines(i,i===state.child?readSetting('school-chart-lines-v2','100'):'100');saveSetting('school-chart-lines-migrated','1');state.chartLines=childChartLines(state.child)}
+migrateChartLines(state.child);state.chartLines=childChartLines(state.child);
 const main=document.querySelector('#main'),nav=document.querySelector('#nav');const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;const fmt=n=>n.toFixed(2).replace('.',',');const gradeData=()=>kids[state.child].subjects.flatMap(s=>s.grades).filter(g=>inQuarter(g.date));
-const quarterRange=q=>SCHOOL_QUARTERS[Number(q)-1];const inQuarter=date=>{const q=quarterRange(state.quarter);return !!q&&date>=q.start&&date<=q.end};const score=()=>SchoolAnalytics.overallAverage(kids[state.child].subjects,state.quarter,SCHOOL_QUARTERS);const setTab=t=>{if(state.tab===t)return;state.tab=t;render();window.scrollTo({top:0,left:0,behavior:'instant'})};const btns=(items,current,handler)=>'<div class="seg">'+items.map(([v,l])=>'<button data-action="'+handler+'" data-value="'+v+'" class="'+(v===current?'active':'')+'">'+l+'</button>').join('')+'</div>';
+const quarterRange=q=>SCHOOL_QUARTERS[Number(q)-1];const inQuarter=date=>{const q=quarterRange(state.quarter);return !!q&&date>=q.start&&date<=q.end};const score=()=>{const range=quarterRange(state.quarter);return range?cumulativeAverage(kids[state.child].subjects,range,range.end)??0:0};const setTab=t=>{if(state.tab===t)return;state.tab=t;render();window.scrollTo({top:0,left:0,behavior:'instant'})};const btns=(items,current,handler)=>'<div class="seg">'+items.map(([v,l])=>'<button data-action="'+handler+'" data-value="'+v+'" class="'+(v===current?'active':'')+'">'+l+'</button>').join('')+'</div>';
 // Count calendar days until New Year's Eve (celebrated on 31 December).
 // The explicit date argument also enables deterministic previews without a production override.
 function holidayInfo(date=TODAY){if(date.getMonth()!==11)return null;const days=31-date.getDate();return {days,word:days%100>=11&&days%100<=14?'дней':days%10===1?'день':days%10>=2&&days%10<=4?'дня':'дней'};}
@@ -157,11 +163,17 @@ function kpiOptionsMarkup(){const ids=selectedKpis();return kpiSlot<0?'':'<h4>З
 function kpiEditorMarkup(){const values=kpiValues();return '<p class="kpi-instruction">Нажмите на плитку, чтобы заменить её</p><div class="stats-grid kpi-preview">'+selectedKpis().map((id,i)=>'<div class="kpi-preview-slot"><button class="kpi-preview-tile" aria-pressed="'+(kpiSlot===i)+'" data-action="kpi-slot" data-value="'+i+'">'+values[id]+'</button></div>').join('')+'</div><div id="kpi-options">'+kpiOptionsMarkup()+'</div><button class="kpi-reset" data-action="kpi-reset">Восстановить стандартные показатели</button>'}
 function refreshKpiEditor(updateValues=false){const values=updateValues?kpiValues():null;main.querySelectorAll('.kpi-preview-tile').forEach((el,i)=>{el.setAttribute('aria-pressed',String(i===kpiSlot));if(values&&el.innerHTML!==values[selectedKpis()[i]])el.innerHTML=values[selectedKpis()[i]]});const options=main.querySelector('#kpi-options');if(options)options.innerHTML=kpiOptionsMarkup();main.dataset.renderedHtml=profile()}
 function vacationInfo(today=iso(TODAY)){const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);for(let i=0;i<SCHOOL_QUARTERS.length;i++){const q=SCHOOL_QUARTERS[i],next=SCHOOL_QUARTERS[i+1];if(today>=q.start&&today<=q.end)return {value:String(days(today,q.end)+1),hint:'Календарных дней'};if(today>q.end&&(!next||today<next.start))return next?{value:'Каникулы!',hint:'Осталось дней: '+days(today,next.start)}:{value:'Каникулы!',hint:'Летние каникулы'}}return {value:'—',hint:'Вне учебного года'}}
-function achievementCharge(grades){return SchoolAnalytics.achievementCharge(grades)}
+function achievementCharge(grades){
+ if(typeof SchoolAnalytics!=='undefined'&&SchoolAnalytics.achievementCharge)return SchoolAnalytics.achievementCharge(grades);
+ let good=0,total=0;
+ for(const g of grades){if(![2,3,4,5].includes(g.value))continue;const type=String(g.type||'');const w=/контрольн/i.test(type)?3:/самостоятельн|проверочн|тест|диктант/i.test(type)||g.test?2:1;total+=w*(g.value===2?2:1);if(g.value>=4)good+=w;}
+ return total?Math.round(100*good/total):null;
+}
 function chargeTile(p){
  const color=p===null?'var(--muted)':p>=80?'var(--grade-ink-5,var(--grade-5))':p>=60?'var(--grade-ink-3,var(--grade-3))':'var(--grade-ink-2,var(--grade-2))';
+ const fill=p===null?'var(--muted)':p>=80?'var(--charge-graphic-5)':p>=60?'var(--charge-graphic-3)':'var(--charge-graphic-2)';
  const bars=Array.from({length:10},(_,i)=>{const x=5+i*8.7,w=7*Math.max(0,Math.min(1,(p||0)/10-i));return '<rect x="'+x+'" y="5" width="7" height="19" rx="1.5" fill="currentColor" opacity=".10"/><rect x="'+x+'" y="5" width="'+w+'" height="19" rx="1.5" data-charge-segment="'+i+'" fill="currentColor"/>'}).join('');
- return '<div class="stat-tile"><div class="stat-top"><span>Заряд успеваемости</span></div><strong class="stat-value charge-value" data-charge="'+(p===null?'':p)+'" style="color:'+color+'"><svg viewBox="0 0 101 29" class="charge-battery" aria-hidden="true"><rect x="1" y="1" width="94" height="27" rx="5" fill="none" stroke="currentColor" opacity=".45"/><rect x="97" y="10" width="3" height="9" rx="1" fill="currentColor" opacity=".45"/>'+bars+'</svg><span data-charge-number>'+ (p===null?'—':p+'%')+'</span></strong><span class="stat-hint">'+(p===null?'Нет оценок':'За четверть')+'</span></div>';
+ return '<div class="stat-tile"><div class="stat-top"><span>Заряд успеваемости</span></div><strong class="stat-value charge-value" data-charge="'+(p===null?'':p)+'" style="color:'+color+';--charge-fill:'+fill+'"><svg viewBox="0 0 101 29" class="charge-battery" aria-hidden="true"><rect x="1" y="1" width="94" height="27" rx="5" fill="none" stroke="currentColor" opacity=".45"/><rect x="97" y="10" width="3" height="9" rx="1" fill="currentColor" opacity=".45"/>'+bars+'</svg><span data-charge-number>'+ (p===null?'—':p+'%')+'</span></strong><span class="stat-hint">'+(p===null?'Нет оценок':'За четверть')+'</span></div>';
 }
 function kpiValues(){
  const all=gradeData(),counts=[5,4,3,2].map(n=>all.filter(g=>g.value===n).length),colors=['var(--ring-five)','var(--ring-four)','var(--ring-three)','var(--ring-two)'];
@@ -311,7 +323,7 @@ function animateCharge(context,quietReturn){
  if(el===chargeElement&&!changed)return;
  chargeElement=el;chargeContext=context;chargeTarget=target;
  const number=el.querySelector('[data-charge-number]'),bars=[...el.querySelectorAll('[data-charge-segment]')];
- const draw=p=>{chargeDisplayed=p;const n=p===null?null:Math.round(p);number.textContent=n===null?'—':n+'%';el.style.color=n===null?'var(--muted)':n>=80?'var(--grade-ink-5,var(--grade-5))':n>=60?'var(--grade-ink-3,var(--grade-3))':'var(--grade-ink-2,var(--grade-2))';bars.forEach((bar,i)=>bar.setAttribute('width',7*Math.max(0,Math.min(1,(p||0)/10-i))));};
+ const draw=p=>{chargeDisplayed=p;const n=p===null?null:Math.round(p);number.textContent=n===null?'—':n+'%';el.style.color=n===null?'var(--muted)':n>=80?'var(--grade-ink-5,var(--grade-5))':n>=60?'var(--grade-ink-3,var(--grade-3))':'var(--grade-ink-2,var(--grade-2))';el.style.setProperty('--charge-fill',n===null?'var(--muted)':n>=80?'var(--charge-graphic-5)':n>=60?'var(--charge-graphic-3)':'var(--charge-graphic-2)');bars.forEach((bar,i)=>bar.setAttribute('width',7*Math.max(0,Math.min(1,(p||0)/10-i))));};
  if(target===null||!motionAllowed()||!state.motionKpi||quietReturn||old===target||!changed){draw(target);return;}
  const from=old??0,start=performance.now(),duration=2000;
  draw(from);el.style.transition='color 160ms ease';
