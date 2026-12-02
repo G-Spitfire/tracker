@@ -43,10 +43,16 @@ async function check(browserType,name,origin){
       assert.ok(gestureLayout.board.bottom<=667);
       
       const initial=await field.evaluate(c=>c.toDataURL());
-      await field.evaluate((el)=>{const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+60;for(const [type,dx] of [['pointerdown',0],['pointermove',-r.width/5],['pointerup',-r.width/5]])el.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:x+dx,clientY:y,button:0,bubbles:true}))});
+      if(name==='chromium'){
+        const session=await context.newCDPSession(page),r=await field.boundingBox(),x=r.x+r.width/2,y=r.y+60;
+        await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+        await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-r.width/5,y}]});
+        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await session.detach();
+      }else await field.evaluate((el)=>{const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+60;for(const [type,dx] of [['pointerdown',0],['pointermove',-r.width/5],['pointerup',-r.width/5]])el.dispatchEvent(new PointerEvent(type,{pointerId:1,pointerType:'touch',isPrimary:true,clientX:x+dx,clientY:y,button:0,bubbles:true}))});
       assert.notEqual(await field.evaluate(c=>c.toDataURL()),initial);
       // A fast vertical flick must lock exactly one piece; slow drag must score only soft-drop points.
-      const flick=async(dy,delay=0)=>field.evaluate(async(el,{dy,delay})=>{const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+60;const fire=(type,offset)=>el.dispatchEvent(new PointerEvent(type,{pointerId:2,clientX:x,clientY:y+offset,button:0,bubbles:true}));fire('pointerdown',0);if(delay)await new Promise(r=>setTimeout(r,delay));fire('pointermove',dy);fire('pointerup',dy)},{dy,delay});
+      const flick=async(dy,delay=0)=>field.evaluate(async(el,{dy,delay})=>{const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+60;const fire=(type,offset)=>el.dispatchEvent(new PointerEvent(type,{pointerId:2,pointerType:'touch',isPrimary:true,clientX:x,clientY:y+offset,button:0,bubbles:true}));fire('pointerdown',0);if(delay)await new Promise(r=>setTimeout(r,delay));fire('pointermove',dy);fire('pointerup',dy)},{dy,delay});
       await flick(90);
       assert.ok(Number(await game.locator('#tg-score').textContent())>=30);
       const softBefore=Number(await game.locator('#tg-score').textContent());
