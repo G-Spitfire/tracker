@@ -11,7 +11,8 @@ const diary={schemaVersion:1,generatedAt:'2026-11-27T12:00:00+03:00',children:{p
 (async()=>{const browser=await chromium.launch({headless:true});const results=[];
 for(const viewport of [{width:375,height:667},{width:393,height:852}]){
 for(const baseline of process.env.SCHOOL_LIGHT_BASELINE?[false,true]:[false]){
-const c=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:true,hasTouch:true,timezoneId:'Europe/Moscow',serviceWorkers:'block',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Version/16.0 Mobile/15E148 Safari/604.1'});const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
+const c=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:true,hasTouch:true,timezoneId:'Europe/Moscow',serviceWorkers:'block',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Version/16.0 Mobile/15E148 Safari/604.1'});const p=await c.newPage();
+ await p.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','0');localStorage.setItem('school-parent-access-v1','1')});const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.clock.setFixedTime(new Date('2026-11-27T12:00:00+03:00'));
 await p.route('**/school-sync-client.js',r=>r.fulfill({contentType:'application/javascript',body:`window.SchoolSync={readCached:async()=>null,sync:async()=>({source:'network',data:${JSON.stringify(diary)}})}`}));
 if(baseline)for(const file of ['index.html','styles.css'])await p.route('**/school-simple/'+file,r=>r.fulfill({contentType:file.endsWith('css')?'text/css':'text/html',body:cp.execFileSync('git',['show',process.env.SCHOOL_LIGHT_BASELINE+':school-simple/'+file])}));

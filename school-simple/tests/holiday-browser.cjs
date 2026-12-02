@@ -14,7 +14,8 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
  try{
   for(const [width,height] of [[375,667],[390,844],[320,568]]){
    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:3,isMobile:true,hasTouch:true,timezoneId:'Europe/Moscow',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 Version/16.0 Mobile/15E148 Safari/604.1',serviceWorkers:'block'});
-   const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const page=await context.newPage();
+ await page.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','0');localStorage.setItem('school-parent-access-v1','1')});const errors=[];page.on('pageerror',e=>errors.push(e.message));
    let date=dates[1];
    await page.route('**/school-sync-client.js',r=>r.fulfill({contentType:'application/javascript',body:`window.SchoolSync={readCached:async()=>null,sync:async()=>({source:'network',data:${JSON.stringify(makeDiary(date))}})};`}));
    async function load(day){date=day;await page.clock.setFixedTime(new Date(day+'T12:00:00+03:00'));await page.goto('http://127.0.0.1:8765/school-simple/index.html');await page.locator('.stats-grid').waitFor();await page.waitForTimeout(2050);await page.evaluate(()=>{saveKpis(['average','trend','holiday','alert','flame','homework']);kids[0].name='Ученица';kids[1].name='Ученик';render()});}

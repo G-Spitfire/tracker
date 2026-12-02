@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
   const browser = await chromium.launch({headless:true});
   try {
   const page = await browser.newPage({viewport:{width:390,height:844}});
+ await page.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','0');localStorage.setItem('school-parent-access-v1','1')});
   page.setDefaultTimeout(10000);
   page.setDefaultNavigationTimeout(15000);
   const errors=[];
