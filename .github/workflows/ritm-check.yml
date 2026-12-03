@@ -15,3 +15,6 @@ jobs:
         with:
           node-version: '22'
       - run: node ritm/tests/smoke.cjs
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node ritm/tests/browser.cjs
