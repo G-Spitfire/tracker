@@ -13,7 +13,7 @@ assert.equal(ctx.percent(ctx.monday),20);
 h.archived='2026-11-30';assert.equal(ctx.percent(ctx.monday),0);
 delete h.archived;h.pauses=[{from:'2026-11-30',to:'2026-12-07'}];assert.equal(ctx.percent(ctx.monday),0);
 const html=fs.readFileSync('ritm-v0.1.html','utf8'),sw=fs.readFileSync('ritm-sw.js','utf8');
-for(const p of ['ritm/app.js?v=0.3.5','ritm/styles.css?v=0.3.5']){assert.ok(html.includes(p));assert.ok(sw.includes(p));}
+for(const p of ['ritm/app.js?v=0.4.0','ritm/styles.css?v=0.4.0']){assert.ok(html.includes(p));assert.ok(sw.includes(p));}
 for(const asset of ['ritm/assets/icons.js']){
   assert.ok(html.includes(asset), 'Current entry must load '+asset);
   assert.ok(sw.includes(asset), 'Offline shell must cache '+asset);

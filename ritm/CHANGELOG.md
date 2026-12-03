@@ -25,3 +25,8 @@
 - Сохранён старый адрес и ключ данных.
 
 Статус: кандидат на релиз, требуется проверка на iOS.
+
+## 0.4.0
+- Weekly trend with horizontal scrolling and individual habit selection.
+- Daily activity matrix, historical goals and fixed chart axis.
+- Browser regression checks and WebKit screenshots for 1, 4, 12 and 52 weeks.
