@@ -11,3 +11,6 @@
 После первой успешной загрузки приложение открывается без сети. Резервные копии экспортируются в JSON через настройки.
 
 Перед публикацией проверяем сохранность прежних записей, офлайн-запуск и отображение в Chromium/WebKit. Обновление установленного PWA на реальном iPhone проверяется отдельно.
+
+### History 0.4.0
+Scroll weekly trends and daily activity horizontally. Select a habit by name to view its weekly volume and historical targets. Free habits are excluded from overall plan completion.
