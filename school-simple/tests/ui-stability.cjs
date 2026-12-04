@@ -90,6 +90,9 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
    await page.locator('[data-action="filters-apply"]').click();
    await page.locator('.detail-overlay').waitFor({state:'detached'});
    check(width+' goal marks',await page.locator('.subject').count()===1&&await page.locator('.goal-mark').count()===1&&await page.locator('.goal-mark[data-action]').count()===0&&(await page.locator('.subject-average').innerText())==='3,50');
+   await page.evaluate(()=>{window.__goalFixture=kids[0].subjects;kids[0].subjects=[{name:'Far',grades:Array.from({length:20},()=>({value:4,date:iso(TODAY)}))}];render()});
+   check(width+' empty goal explanation',await page.locator('.goal-empty').isVisible());
+   await page.evaluate(()=>{kids[0].subjects=window.__goalFixture;delete window.__goalFixture;render()});
    await page.locator('#header-filters').click();
    await page.locator('[data-action="filters-reset"]').click();
    await page.locator('.detail-overlay').waitFor({state:'detached'});

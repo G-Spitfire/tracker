@@ -286,9 +286,12 @@ async function run() {
         const g=await geometry(page);
         record(view,palette+'/'+mode+' profile',!g.overflow&&!g.offenders.length&&await page.locator('html').getAttribute('data-palette')===palette&&await page.locator('html').getAttribute('data-theme')===(mode==='fixed'?'dark':mode),g);
         if(mode!=='system'){
-          const expected={classic:{light:'#f5f5f7',dark:'#000000'},lavender:{fixed:'#9225e8'},rose:{fixed:'#5842c2'}}[palette][mode];
+          const expected={classic:{light:'#f5f5f7',dark:'#000000'},lavender:{fixed:'#7823c4'},rose:{fixed:'#5842c2'}}[palette][mode];
           const bg=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase());
           record(view,palette+'/'+mode+' palette tokens',bg===expected,{bg,expected});
+          if(palette!=='classic'){
+            const contrast=await page.evaluate(()=>{const s=getComputedStyle(document.documentElement),rgb=h=>h.trim().slice(1).match(/../g).map(x=>parseInt(x,16)/255),lum=a=>a.map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0),r=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05),base=rgb(s.getPropertyValue('--bg')),surface=rgb(s.getPropertyValue('--surface')),backgrounds=[base,surface,...(document.documentElement.dataset.palette==='lavender'?['#8c20bd','#5e20c7'].map(rgb):[]),base.map(x=>x*.93+.07)];return Object.fromEntries(['--fg','--muted','--grade-ink-5','--grade-ink-4','--grade-ink-3','--grade-ink-2','--line-ink-overall','--line-ink-homework','--line-ink-tests'].map(k=>[k,Math.min(...backgrounds.map(b=>r(rgb(s.getPropertyValue(k)),b)))]))});record(view,palette+' semantic token contrast',Object.values(contrast).every(x=>x>=4.5),contrast);
+          }
           await page.screenshot({path:path.join(OUT,view+'-'+palette+'-'+mode+'-profile.png'),fullPage:false});
           await page.locator('#profile').click();
           for(const tab of ['home','grades','schedule','homework']){
