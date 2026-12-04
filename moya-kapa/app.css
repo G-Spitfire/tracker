@@ -104,3 +104,20 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}html{-webkit-text
 /* Keep long elapsed times inside the progress ring. */
 .ring .bigtime.long-time{font-size:clamp(24px,7.5vw,34px);letter-spacing:-1px;white-space:nowrap;max-width:100%}
 @media(max-width:350px){.ring .bigtime.long-time{font-size:27px}}
+
+/* PIN keypad, matching School interaction and Moya Kapa palette. */
+.parent-auth.kapa-pin{width:100%;max-width:320px;min-width:0;margin:12px auto 16px;padding:0 12px}
+.kapa-pin .parent-symbol{margin:8px 0 12px}
+#page-parent .kapa-pin h2{margin:0 0 6px}
+.kapa-pin #kapaPinHint{margin:0}
+.kapa-pin-dots{display:flex;justify-content:center;gap:18px;margin:16px 0 4px}
+.kapa-pin-dots span{width:14px;height:14px;border:1.5px solid var(--muted);border-radius:50%}
+.kapa-pin-dots span.filled{background:var(--accent);border-color:var(--accent)}
+.kapa-pin .kapa-pin-error{min-height:20px;margin:4px 0 8px;color:var(--night-no);font-size:13px}
+.kapa-pin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kapa-pin-key{height:52px;min-width:0;border:0;border-radius:14px;background:var(--soft);color:var(--text);font:500 24px/1 system-ui;display:grid;place-items:center;touch-action:manipulation}
+.kapa-pin-key:active{opacity:.65}.kapa-pin-delete{background:transparent}
+.kapa-pin-shake{animation:kapa-pin-shake .22s ease-in-out}
+@keyframes kapa-pin-shake{0%,100%{transform:translateX(0)}25%,75%{transform:translateX(-6px)}50%{transform:translateX(6px)}}
+@media(max-height:700px){.kapa-pin-key{height:44px}.kapa-pin .parent-symbol{margin:4px 0 8px}.kapa-pin-dots{margin-top:8px}}
+@media(prefers-reduced-motion:reduce){.kapa-pin-shake{animation:none}}
