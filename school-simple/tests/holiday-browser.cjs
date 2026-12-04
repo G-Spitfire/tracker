@@ -29,11 +29,11 @@ const makeDiary=date=>({schemaVersion:1,generatedAt:date+'T09:00:00+03:00',child
    await page.locator('#profile').click();
    await page.locator('[data-action=profile-page][data-value=settings]').click();await page.locator('[data-action=profile-page][data-value=tiles]').click();
    assert.equal(await page.locator('.kpi-preview .stat-tile').count(),6);
-   for(const palette of ['classic','lavender','rose'])for(const theme of ['light','dark']){
+   for(const [palette,theme] of [['classic','light'],['classic','dark'],['lavender','dark']]){
     await page.evaluate(({palette,theme})=>{state.palette=palette;state.theme=theme;render()},{palette,theme});
     await page.screenshot({path:path.join(out,width+'-'+palette+'-'+theme+'-kpi-editor.png'),scale:'css'});
    }
-   await page.evaluate(()=>{state.palette='classic';state.theme='system';render()});
+   await page.evaluate(()=>{state.palette='classic';state.theme='light';render()});
 
    await page.evaluate(()=>window.__editorGrid=document.querySelector('.kpi-preview'));await page.locator('[data-action=kpi-slot][data-value="0"]').click();assert.ok(await page.evaluate(()=>window.__editorGrid===document.querySelector('.kpi-preview')));
    await page.locator('[data-action=kpi-replace][data-value="0:weak"]').click();

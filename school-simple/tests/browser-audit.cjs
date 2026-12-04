@@ -113,12 +113,12 @@ async function run() {
       kids[state.child]={...window.__previewOriginal,subjects:names.map((name,i)=>({name,grades:dates.map((date,j)=>({date,value:i===0?2:i===1?3:3+(i+j)%3,homework:j%3===0,type:'Урок'}))})),lessons:dates.map(d=>({from:d+'T09:00:00'}))};
       state.motion=false;state.tab='home';state.chart='line';saveSetting('school-premium-preview','on');render();
     });
-    for(const theme of ['light','dark']){
-      await page.evaluate(theme=>{state.theme=theme;render()},theme);
+    for(const theme of ['light','dark','lavender']){
+      await page.evaluate(theme=>{state.palette=theme==='lavender'?'lavender':'classic';state.theme=theme==='lavender'?'dark':theme;render()},theme);
       record(view,'rich critical risk '+theme,await page.locator('.stat-tile[data-risk="critical"]').count()===1);
       await page.screenshot({path:path.join(OUT,view+'-'+theme+'-rich-risk.png')});
     }
-    await page.evaluate(()=>{kids[state.child]=window.__previewOriginal;delete window.__previewOriginal;saveSetting('school-premium-preview','off');state.motion=true;state.theme='light';state.tab='home';render()});
+    await page.evaluate(()=>{kids[state.child]=window.__previewOriginal;delete window.__previewOriginal;saveSetting('school-premium-preview','off');state.motion=true;state.theme='light';state.palette='classic';state.tab='home';render()});
     const initialCalls=await page.evaluate(()=>window.__syncCalls);
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     record(view,'resume within five minutes skips fetch',await page.evaluate(()=>window.__syncCalls)===initialCalls);
@@ -176,7 +176,7 @@ async function run() {
         await page.emulateMedia({reducedMotion:'no-preference'});
         const graph=await page.locator('.home-line').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return {ratio:r.width/p.width,width:r.width,parent:p.width}});
         record(view,'line chart fills available width',graph.ratio>=0.94,graph);
-        const compact=await page.evaluate(()=>{const g=document.querySelector('.stats-grid'),s=document.querySelector('.home-switch .seg'),v=document.querySelector('.home-visual');return {edge:Math.round(g.getBoundingClientRect().left-document.querySelector('.app').getBoundingClientRect().left),gap:parseFloat(getComputedStyle(g).gap),height:Math.round(s.getBoundingClientRect().height),chartGap:Math.round(v.getBoundingClientRect().top-s.getBoundingClientRect().bottom)}});record(view,'compact home geometry',compact.edge===6&&compact.gap===6&&compact.height===32&&compact.chartGap===4,compact);
+        const compact=await page.evaluate(()=>{const g=document.querySelector('.stats-grid'),s=document.querySelector('.home-switch .seg'),v=document.querySelector('.home-visual');return {edge:Math.round(g.getBoundingClientRect().left-document.querySelector('.app').getBoundingClientRect().left),gap:parseFloat(getComputedStyle(g).gap),height:Math.round(s.getBoundingClientRect().height),chartGap:Math.round(v.getBoundingClientRect().top-s.getBoundingClientRect().bottom)}});record(view,'compact home geometry',compact.edge===6&&compact.gap===6&&compact.height>=48&&compact.chartGap===4,compact);
       }
       if(tab==='grades'){record(view,'grade filters in header',await page.locator('#header-filters.filter-trigger').count()===1&&await page.locator('.grades-column-header').count()===1);}
       if(tab==='schedule'){
@@ -264,49 +264,40 @@ async function run() {
     await page.evaluate(()=>goProfile('quarter'));await page.locator('[data-action="quarter"][data-value="2"]').click();await page.evaluate(()=>goProfile('profile'));
     const oldSyncBlock=await page.locator('.sync-meta').count();
     record(view,'profile sync information moved to dialog',oldSyncBlock===0,{oldSyncBlock});
-    for(const theme of ['light','dark','system']) {
-      await page.locator('[data-action="theme"][data-value="'+theme+'"]').click();
-      record(view,'theme '+theme,(await page.locator('html').getAttribute('data-theme'))===theme);
-    }
-    record(view,'no decorative accent selector',await page.locator('[data-action="accent"]').count()===0);
-    await page.screenshot({path:path.join(OUT,view+'-profile.png'),fullPage:false});
-    for(const theme of ['light','dark']){await page.locator('[data-action="theme"][data-value="'+theme+'"]').click();const contrast=await page.evaluate(()=>{const s=getComputedStyle(document.documentElement),l=h=>{h=h.trim();if(h.length===4)h='#'+[...h.slice(1)].map(x=>x+x).join('');return h.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)},r=(a,b)=>(Math.max(l(a),l(b))+.05)/(Math.min(l(a),l(b))+.05);return {text:r(s.getPropertyValue('--accent-text'),s.getPropertyValue('--surface')),fill:r(s.getPropertyValue('--accent-fill'),s.getPropertyValue('--accent-on'))}});record(view,theme+' neutral contrast',contrast.text>=4.5&&contrast.fill>=4.5,contrast)}
-    await page.locator('[data-action="palette"][data-value="lavender"]').click();
+    const selectTheme=async theme=>page.locator('[data-action="theme"][data-value="'+theme+'"]').click();
+    record(view,'three fixed appearances',await page.locator('.theme-picker button').count()===3&&await page.locator('.theme-mode-icons').count()===0);
+    await selectTheme('lavender');
     await page.locator('[data-action="child"][data-value="1"]').click();
-    await page.locator('[data-action="palette"][data-value="rose"]').click();
+    await selectTheme('dark');
     await page.locator('[data-action="child"][data-value="0"]').click();
-    record(view,'personal lavender restored',await page.locator('html').getAttribute('data-palette')==='lavender');
+    record(view,'personal violet restored',await page.locator('html').getAttribute('data-palette')==='lavender');
     await page.locator('[data-action="child"][data-value="1"]').click();
-    record(view,'personal rose restored',await page.locator('html').getAttribute('data-palette')==='rose');
-    for(const palette of ['classic','lavender','rose']){
-      await page.locator('[data-action="palette"][data-value="'+palette+'"]').click();
-      for(const mode of palette==='classic'?['light','dark','system']:['fixed']){
-        if(palette==='classic')await page.locator('[data-action="theme"][data-value="'+mode+'"]').click();
-        else record(view,palette+' hides mode controls',await page.locator('[data-action="theme"]').count()===0);
-        const g=await geometry(page);
-        record(view,palette+'/'+mode+' profile',!g.overflow&&!g.offenders.length&&await page.locator('html').getAttribute('data-palette')===palette&&await page.locator('html').getAttribute('data-theme')===(mode==='fixed'?'dark':mode),g);
-        if(mode!=='system'){
-          const expected={classic:{light:'#f5f5f7',dark:'#000000'},lavender:{fixed:'#7823c4'},rose:{fixed:'#5842c2'}}[palette][mode];
-          const bg=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase());
-          record(view,palette+'/'+mode+' palette tokens',bg===expected,{bg,expected});
-          if(palette!=='classic'){
-            const contrast=await page.evaluate(()=>{const s=getComputedStyle(document.documentElement),rgb=h=>h.trim().slice(1).match(/../g).map(x=>parseInt(x,16)/255),lum=a=>a.map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0),r=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05),base=rgb(s.getPropertyValue('--bg')),surface=rgb(s.getPropertyValue('--surface')),backgrounds=[base,surface,...(document.documentElement.dataset.palette==='lavender'?['#8c20bd','#5e20c7'].map(rgb):[]),base.map(x=>x*.93+.07)];return Object.fromEntries(['--fg','--muted','--grade-ink-5','--grade-ink-4','--grade-ink-3','--grade-ink-2','--line-ink-overall','--line-ink-homework','--line-ink-tests'].map(k=>[k,Math.min(...backgrounds.map(b=>r(rgb(s.getPropertyValue(k)),b)))]))});record(view,palette+' semantic token contrast',Object.values(contrast).every(x=>x>=4.5),contrast);
-          }
-          await page.screenshot({path:path.join(OUT,view+'-'+palette+'-'+mode+'-profile.png'),fullPage:false});
-          await page.locator('#profile').click();
-          for(const tab of ['home','grades','schedule','homework']){
-            const button=page.locator('[data-action="tab"][data-value="'+tab+'"]');
-            if(await button.count()===0)continue;
-            await button.click();
-            const geom=await geometry(page);
-            record(view,palette+'/'+mode+' '+tab,!geom.overflow&&!geom.offenders.length,geom);
-            await page.screenshot({path:path.join(OUT,view+'-'+palette+'-'+mode+'-'+tab+'.png'),fullPage:false});
-          }
-          await page.locator('#profile').click();
-        }
+    record(view,'personal black restored',await page.locator('html').getAttribute('data-theme')==='dark'&&await page.locator('html').getAttribute('data-palette')==='classic');
+    for(const theme of ['light','dark','lavender']){
+      await selectTheme(theme);
+      const palette=theme==='lavender'?'lavender':'classic';
+      const mode=theme==='lavender'?'dark':theme;
+      const g=await geometry(page);
+      record(view,theme+' profile',!g.overflow&&!g.offenders.length&&await page.locator('html').getAttribute('data-palette')===palette&&await page.locator('html').getAttribute('data-theme')===mode,g);
+      const contrast=await page.evaluate(()=>{
+        const rgb=v=>v.startsWith('#')?(v.length===4?[...v.slice(1)].map(x=>parseInt(x+x,16)):v.slice(1).match(/../g).map(x=>parseInt(x,16))):v.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number);
+        const lum=v=>rgb(v).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);
+        const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+        const css=getComputedStyle(document.documentElement),surface=css.getPropertyValue('--surface').trim();
+        return {logout:ratio(getComputedStyle(document.querySelector('.profile-logout-main')).color,surface),...Object.fromEntries(['--fg','--muted','--grade-ink-5','--grade-ink-2','--grade-ink-3','--grade-ink-4'].map(k=>[k,ratio(css.getPropertyValue(k).trim(),surface)]))};
+      });
+      record(view,theme+' profile contrast',Object.values(contrast).every(x=>x>=4.5),contrast);
+      await page.screenshot({path:path.join(OUT,view+'-'+theme+'-profile.png')});
+      await page.locator('#profile').click();
+      for(const tab of ['home','grades','schedule','homework']){
+        await page.locator('[data-action="tab"][data-value="'+tab+'"]').click();
+        const geom=await geometry(page);
+        record(view,theme+' '+tab,!geom.overflow&&!geom.offenders.length,geom);
+        await page.screenshot({path:path.join(OUT,view+'-'+theme+'-'+tab+'.png')});
       }
+      await page.locator('#profile').click();
     }
-    await page.locator('[data-action="palette"][data-value="rose"]').click();
+    await selectTheme('lavender');
     await page.locator('#profile').click();
     await page.locator('[data-action="tab"][data-value="grades"]').click();
     record(view,'child switching',await page.getByText('Русский язык',{exact:true}).first().isVisible());

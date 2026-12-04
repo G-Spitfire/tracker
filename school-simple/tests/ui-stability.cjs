@@ -25,6 +25,10 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
    await page.evaluate(()=>render({preserveScroll:true}));
    const after=await page.evaluate(()=>window.scrollY);
    check(width+' preserve scroll',before>100&&Math.abs(after-before)<3,'before='+before+' after='+after);
+   const sticky=await page.locator('#header-filters').boundingBox();
+   check(width+' filter accessible after scroll',sticky&&sticky.y>=0&&sticky.y+sticky.height<=100);
+   const targets=await page.evaluate(()=>[...document.querySelectorAll('button.mark,.seg button')].every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44}));
+   check(width+' 44px mark and segment touch targets',targets);
    check(width+' nav identity',await page.evaluate(()=>window.__navBefore===document.querySelector('#nav').firstElementChild));
    await page.locator('[data-action="tab"][data-value="schedule"]').click();
    const top=await page.evaluate(()=>window.scrollY);
@@ -92,6 +96,8 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
    check(width+' goal marks',await page.locator('.subject').count()===1&&await page.locator('.goal-mark').count()===1&&await page.locator('.goal-mark[data-action]').count()===0&&(await page.locator('.subject-average').innerText())==='3,50');
    await page.evaluate(()=>{window.__goalFixture=kids[0].subjects;kids[0].subjects=[{name:'Far',grades:Array.from({length:20},()=>({value:4,date:iso(TODAY)}))}];render()});
    check(width+' empty goal explanation',await page.locator('.goal-empty').isVisible());
+   await page.locator('[data-action="clear-grade-filters"]').click();
+   check(width+' inline empty filter reset',await page.locator('.subject').count()===1&&await page.locator('#header-filters.active').count()===0);
    await page.evaluate(()=>{kids[0].subjects=window.__goalFixture;delete window.__goalFixture;render()});
    await page.locator('#header-filters').click();
    await page.locator('[data-action="filters-reset"]').click();
@@ -121,7 +127,7 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
     noticeTrack();const noDuplicate=noticeData().events.length===1;
     const e=noticeData().events[0],late=e?.grade.date==='2026-11-19'&&e.day===iso(TODAY);
     const polina=noticeList().length===1;state.child=1;const matvey=noticeList().length===0;state.child=0;
-    noticePopup();const dateLabel=document.querySelector('.notice-day').textContent;const diaryDateGroup=dateLabel===(offset(-1)==='2026-11-19'?'Вчера':iso(TODAY)==='2026-11-19'?'Сегодня':new Date('2026-11-19T12:00:00').toLocaleDateString('ru-RU'));const details=document.querySelector('.notice-grade-text').textContent.includes('Домашняя работа');document.querySelector('.detail-overlay').click();const stillUnread=noticeUnread()===1;noticePopup();document.querySelector('[data-action="notice-read"]').click();const read=noticeData().events[0].read===true;noticePopup();const cleared=noticeUnread()===0&&document.querySelectorAll('.notice-overlay .notice-item').length===0&&document.querySelector('.notice-empty')?.textContent==='Новых оценок и замечаний нет';document.querySelector('[data-action="notice-read"]').click();
+    noticePopup();const dateLabel=document.querySelector('.notice-day').textContent;const diaryDateGroup=dateLabel===(offset(-1)==='2026-11-19'?'Вчера':iso(TODAY)==='2026-11-19'?'Сегодня':new Date('2026-11-19T12:00:00').toLocaleDateString('ru-RU'));const details=document.querySelector('.notice-grade-text').textContent.includes('Домашняя работа');document.querySelector('.notice-close').click();const stillUnread=noticeUnread()===1;noticePopup();document.querySelector('[data-action="notice-read"]').click();const read=noticeData().events[0].read===true;noticePopup();const cleared=noticeUnread()===0&&document.querySelectorAll('.notice-overlay .notice-item').length===0&&document.querySelector('.notice-empty')?.textContent==='Новых оценок и замечаний нет';document.querySelector('[data-action="notice-read"]').click();
     kids[0].subjects=[];noticeTrack();kids[0].subjects=[{name:'Математика',grades:[{id:12345,date:'2026-11-19',value:5,type:'Домашняя работа'}]}];noticeTrack();
     const rediscovered=noticeData().events.length===1;
     kids[0].subjects[0].grades[0].value=4;noticeTrack();const corrected=noticeList().some(e=>e.previousValue===5&&e.grade.value===4&&!e.read);return {initial,first,noDuplicate,late,polina,matvey,read,rediscovered,details,stillUnread,corrected,diaryDateGroup,cleared};

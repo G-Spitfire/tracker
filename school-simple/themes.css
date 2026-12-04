@@ -1,21 +1,16 @@
 /* Classic inherits original tokens. Legacy palette IDs preserve saved preferences. */
-html[data-premium=on][data-palette=lavender],html[data-premium=on][data-palette=rose]{--fg:#fff;--muted:#f0e9ff;--line:#ffffff42;--soft:#ffffff24;--premium-tile:#ffffff20;--premium-edge:#ffffff32;--accent:#fff;--accent-fill:#fff;--accent-on:#34216b;--grade-ink-5:#b8ffcf;--grade-ink-3:#ffe398;--grade-ink-2:#ffdee1}
+html[data-premium=on][data-palette=lavender]{--fg:#fff;--muted:#f0e9ff;--line:#ffffff42;--soft:#ffffff24;--premium-tile:#ffffff20;--premium-edge:#ffffff32;--accent:#fff;--accent-fill:#fff;--accent-on:#34216b;--grade-ink-5:#b8ffcf;--grade-ink-3:#ffe398;--grade-ink-2:#ffdee1}
 html[data-premium=on][data-palette=lavender]{--bg:#9225e8;--surface:#7620bc}
-html[data-premium=on][data-palette=rose]{--bg:#5842c2;--surface:#4934a7}
 html[data-premium=on][data-palette=lavender] body{background:linear-gradient(145deg,#b51fe5,#7424df) fixed}
-html[data-premium=on][data-palette=rose] body{background:#5842c2}
-html:is([data-palette=lavender],[data-palette=rose]) .seg button.active,html:is([data-palette=lavender],[data-palette=rose]) .detail-box{background:var(--surface)}
-html:is([data-palette=lavender],[data-palette=rose]) .detail-box .modal-button:not(.primary){background:var(--soft)}
-html:is([data-palette=lavender],[data-palette=rose]) .modal-button.primary{background:#fff;color:#34216b}
-html:is([data-palette=lavender],[data-palette=rose]){--charge-graphic-5:var(--grade-ink-5);--charge-graphic-3:var(--grade-ink-3);--charge-graphic-2:var(--grade-ink-2)}
-.theme-swatch[data-swatch=lavender]{background:linear-gradient(135deg,#c21af5,#7924f5)}
-.theme-swatch[data-swatch=rose]{background:#5842c2}
-html[data-theme=dark] .theme-swatch[data-swatch=classic]{background:linear-gradient(135deg,#000 50%,#484848 50%)}
-@media(prefers-color-scheme:dark){html[data-theme=system] .theme-swatch[data-swatch=classic]{background:linear-gradient(135deg,#000 50%,#484848 50%)}}
+html[data-palette=lavender] .seg button.active,html[data-palette=lavender] .detail-box{background:var(--surface)}
+html[data-palette=lavender] .detail-box .modal-button:not(.primary){background:var(--soft)}
+html[data-palette=lavender] .modal-button.primary{background:#fff;color:#34216b}
+html[data-palette=lavender]{--charge-graphic-5:var(--grade-ink-5);--charge-graphic-3:var(--grade-ink-3);--charge-graphic-2:var(--grade-ink-2)}
+.theme-swatch[data-swatch=lavender]{background:linear-gradient(135deg,#8c20bd,#5e20c7)}
 .theme-choice{min-width:0;overflow-wrap:anywhere}
 
 /* Explicit high-contrast color tokens, independent of classic dark mode. */
-html[data-premium=on][data-palette=lavender],html[data-premium=on][data-palette=rose]{
+html[data-premium=on][data-palette=lavender]{
  --fg:#ffffff;--muted:#f4efff;--accent-text:#ffffff;--accent:#ffffff;--accent-fill:#ffffff;--accent-on:#34216b;
  --line:#ffffff75;--soft:#ffffff18;--premium-tile:#ffffff12;--premium-edge:#ffffff40;
  --grade-5:#b8ffcf;--grade-4:#c8e3ff;--grade-3:#ffe398;--grade-2:#ffdee1;
@@ -26,10 +21,18 @@ html[data-premium=on][data-palette=lavender],html[data-premium=on][data-palette=
 }
 html[data-premium=on][data-palette=lavender]{--bg:#7823c4;--surface:#6420a8}
 html[data-premium=on][data-palette=lavender] body{background:linear-gradient(145deg,#8c20bd,#5e20c7) fixed}
-html:is([data-palette=lavender],[data-palette=rose]) .notice-badge{background:#fff;color:#34216b}
-html:is([data-palette=lavender],[data-palette=rose]) :is(.sync-cached,.sync-warning-text){color:var(--grade-ink-3)}
-html:is([data-palette=lavender],[data-palette=rose]) .pin-overlay #school-pin-error{color:var(--grade-ink-2)}
-html:is([data-palette=lavender],[data-palette=rose]) .sync-status-icon{background:var(--surface)}
-html:is([data-palette=lavender],[data-palette=rose]) .sheet-filter input{background:#34216b;border:1px solid #e8ddff}
-html:is([data-palette=lavender],[data-palette=rose]) .sheet-filter input:checked{background:#146b45;border-color:#b8ffcf}
-html:is([data-palette=lavender],[data-palette=rose]) .filter-trigger.active{background:#fff;color:#34216b}
+html[data-palette=lavender] .notice-badge{background:#fff;color:#34216b}
+html[data-palette=lavender] :is(.sync-cached,.sync-warning-text){color:var(--grade-ink-3)}
+html[data-palette=lavender] .pin-overlay #school-pin-error{color:var(--grade-ink-2)}
+html[data-palette=lavender] .sync-status-icon{background:var(--surface)}
+html[data-palette=lavender] .sheet-filter input{background:#34216b;border:1px solid #e8ddff}
+html[data-palette=lavender] .sheet-filter input:checked{background:#146b45;border-color:#b8ffcf}
+html[data-palette=lavender] .filter-trigger.active{background:#fff;color:#34216b}
+
+/* Three fixed appearances. Keep lavender as the legacy storage ID. */
+.theme-swatch[data-swatch=light]{background:#fff;border:1px solid #a1a1aa}
+.theme-swatch[data-swatch=dark]{background:#09090b;border:1px solid #6b7280}
+html[data-theme=dark] .seg button.active{background:var(--accent-fill);color:var(--accent-on);box-shadow:none}
+html[data-palette=lavender] .seg button.active{background:#fff;color:#34216b;box-shadow:none}
+html[data-palette=lavender] .stat-tile[data-risk=critical]{background:#592044}
+html[data-palette=lavender] .stat-tile[data-risk=warning]{background:#702d91}

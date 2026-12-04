@@ -262,3 +262,39 @@ test('goal fives: exact thresholds and maximum of three',()=>{
  assert.equal(calc(Array(20).fill(4)),0);
  assert.equal(calc([]),0);
 });
+
+test('appearance migrates legacy blue to violet and resolves system mode once',()=>{
+ const stored={'school-theme-0':'system','school-palette-0':'rose','school-theme-1':'light','school-palette-1':'classic'};
+ const c=setup({readSetting:(key,fallback)=>stored[key]??fallback,matchMedia:()=>({matches:true})});
+ assert.equal(vm.runInContext('childPalette(0)',c),'lavender');
+ assert.equal(vm.runInContext('childTheme(0)',c),'dark');
+ assert.equal(vm.runInContext('childPalette(1)',c),'classic');
+ assert.equal(vm.runInContext('childTheme(1)',c),'light');
+ c.state.palette='lavender';c.state.theme='dark';
+ const html=vm.runInContext('themePicker()',c);
+ assert.match(html,/Светлая/);assert.match(html,/Чёрная/);assert.match(html,/Фиолетовая/);
+ assert.doesNotMatch(html,/Синяя|Системный|theme-mode-icons/);
+ assert.equal((html.match(/aria-pressed="true"/g)||[]).length,1);
+});
+
+test('risk tile is neutral at zero and signals a single at-risk subject without changing critical threshold',()=>{
+ const c=setup();
+ const set=values=>{c.kids[0].subjects=values.map((value,i)=>({name:'S'+i,grades:[{value,date:'2026-11-19'}]}));return vm.runInContext('kpiValues().alert',c)};
+ assert.doesNotMatch(set([5,4,4,4]),/data-risk/);
+ assert.match(set([3,4,4,4]),/data-risk="warning"/);
+ assert.match(set([2,4,4,4]),/data-risk="critical"/);
+});
+
+test('grade trends use vector arrows and preserve numeric sign and description',()=>{
+ const c=setup();
+ const html=vm.runInContext('subjectTrend([{value:3,date:"2026-11-17"},{value:3,date:"2026-11-18"},{value:5,date:"2026-11-19"}])',c);
+ assert.match(html,/<svg/);assert.match(html,/\+2,0/);assert.match(html,/Рост среднего/);
+});
+
+test('empty goal filter offers an immediate reset',()=>{
+ const c=setup({recentGradeNoticeIds:()=>new Set()});
+ vm.runInContext(functionSource('grades','lessonGradeButtons'),c);
+ c.state.gradesView='grades';c.state.goalsOnly=true;c.kids[0].subjects=[{name:'A',grades:Array(20).fill({value:4,date:'2026-11-19'})}];
+ const html=vm.runInContext('grades()',c);
+ assert.match(html,/goal-empty/);assert.match(html,/data-action="clear-grade-filters"/);assert.match(html,/Снять фильтр/);
+});
