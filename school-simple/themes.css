@@ -13,3 +13,23 @@ html:is([data-palette=lavender],[data-palette=rose]){--charge-graphic-5:var(--gr
 html[data-theme=dark] .theme-swatch[data-swatch=classic]{background:linear-gradient(135deg,#000 50%,#484848 50%)}
 @media(prefers-color-scheme:dark){html[data-theme=system] .theme-swatch[data-swatch=classic]{background:linear-gradient(135deg,#000 50%,#484848 50%)}}
 .theme-choice{min-width:0;overflow-wrap:anywhere}
+
+/* Explicit high-contrast color tokens, independent of classic dark mode. */
+html[data-premium=on][data-palette=lavender],html[data-premium=on][data-palette=rose]{
+ --fg:#ffffff;--muted:#f4efff;--accent-text:#ffffff;--accent:#ffffff;--accent-fill:#ffffff;--accent-on:#34216b;
+ --line:#ffffff75;--soft:#ffffff18;--premium-tile:#ffffff12;--premium-edge:#ffffff40;
+ --grade-5:#b8ffcf;--grade-4:#c8e3ff;--grade-3:#ffe398;--grade-2:#ffc1c8;
+ --grade-ink-5:#b8ffcf;--grade-ink-4:#c8e3ff;--grade-ink-3:#ffe398;--grade-ink-2:#ffc1c8;
+ --line-overall:#ffffff;--line-homework:#ffd0ef;--line-tests:#a5fff0;
+ --line-ink-overall:#ffffff;--line-ink-homework:#ffd0ef;--line-ink-tests:#a5fff0;
+ --risk-bg:#592044;--risk-edge:#ffb6ca;--risk-icon:#ffc1c8;--event:#d4e5ff;
+}
+html[data-premium=on][data-palette=lavender]{--bg:#7823c4;--surface:#6420a8}
+html[data-premium=on][data-palette=lavender] body{background:linear-gradient(145deg,#8c20bd,#5e20c7) fixed}
+html:is([data-palette=lavender],[data-palette=rose]) .notice-badge{background:#fff;color:#34216b}
+html:is([data-palette=lavender],[data-palette=rose]) :is(.sync-cached,.sync-warning-text){color:var(--grade-ink-3)}
+html:is([data-palette=lavender],[data-palette=rose]) .pin-overlay #school-pin-error{color:var(--grade-ink-2)}
+html:is([data-palette=lavender],[data-palette=rose]) .sync-status-icon{background:var(--surface)}
+html:is([data-palette=lavender],[data-palette=rose]) .sheet-filter input{background:#34216b;border:1px solid #e8ddff}
+html:is([data-palette=lavender],[data-palette=rose]) .sheet-filter input:checked{background:#146b45;border-color:#b8ffcf}
+html:is([data-palette=lavender],[data-palette=rose]) .filter-trigger.active{background:#fff;color:#34216b}
