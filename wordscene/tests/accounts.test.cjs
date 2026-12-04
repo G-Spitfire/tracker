@@ -1,4 +1,4 @@
-const test=require('node:test'),assert=require('node:assert/strict'),A=require('./accounts.js'),E=require('./engine.js');
+const test=require('node:test'),assert=require('node:assert/strict'),A=require('../accounts.js'),E=require('../engine.js');
 const memory=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
 const valid=p=>p?.version===17&&p.words&&Array.isArray(p.sessions);
 test('account saves remain isolated',()=>{

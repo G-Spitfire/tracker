@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {Engine,Gesture,SoundGate}=require('./tetris.js');
+const {Engine,Gesture,SoundGate}=require('../tetris.js');
 test('seven-bag contains each piece once',()=>{const g=new Engine();g.bag=[];for(let i=0;i<5;i++)assert.equal(new Set(Array.from({length:7},()=>g.pick())).size,7)});
 test('wall and floor collisions; hard drop scores and spawns',()=>{const g=new Engine();while(g.move(-1));assert.equal(g.move(-1),false);const y=g.ghost();assert.ok(y>0);g.drop();assert.equal(g.score,y*2);assert.equal(g.p.y,0);assert.equal(g.board.flat().filter(Boolean).length,4)});
 test('floor kick rotates horizontal I without leaving board',()=>{const g=new Engine();g.p={id:0,m:[[1,1,1,1]],x:3,y:19};assert.ok(g.rotate());assert.ok(g.fits(g.p.m,g.p.x,g.p.y));assert.equal(g.p.m.length,4)});

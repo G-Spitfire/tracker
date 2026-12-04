@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const catalog=JSON.parse(fs.readFileSync(path.join(__dirname,'words.json'),'utf8'));
+const catalog=JSON.parse(fs.readFileSync(path.join(__dirname,'..','words.json'),'utf8'));
 test('canonical dictionary keeps all 502 unique words and core fields',()=>{
  assert.equal(catalog.version,1);
  assert.equal(catalog.words.length,502);

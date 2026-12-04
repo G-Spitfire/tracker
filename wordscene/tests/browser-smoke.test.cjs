@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const file=n=>fs.readFileSync(path.join(__dirname,n),'utf8');
+const file=n=>fs.readFileSync(path.join(__dirname,'..',n),'utf8');
 function boot(options={}){
  const map=options.map||new Map();let failProfileWrite=false;
  const storage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>{if(failProfileWrite&&k==='wordscene-17-lab-v1')throw Error('Quota exceeded');map.set(k,v)},removeItem:k=>map.delete(k)};
@@ -612,13 +612,13 @@ test('installed PWA uses consistent WordScene lighthouse icon assets and Paper c
  assert.match(svg,/<svg[^>]+viewBox="0 0 512 512"/);
  assert.match(svg,/aria-label="WordScene — маяк"/);
  for(const size of [180,192,512]){
-  const buf=fs.readFileSync(path.join(__dirname,'assets','icon-'+size+'.png'));
+  const buf=fs.readFileSync(path.join(__dirname,'..','assets','icon-'+size+'.png'));
   assert.equal(buf.subarray(0,8).toString('hex'),'89504e470d0a1a0a','PNG signature for '+size);
   assert.equal(buf.readUInt32BE(16),size,'PNG width '+size);
   assert.equal(buf.readUInt32BE(20),size,'PNG height '+size);
   assert.ok(buf.length>1000,'PNG icon unexpectedly small');
  }
- const mask=fs.readFileSync(path.join(__dirname,'assets/icon-maskable-512.png'));
+ const mask=fs.readFileSync(path.join(__dirname,'..','assets/icon-maskable-512.png'));
  assert.equal(mask.readUInt32BE(16),512);
  assert.equal(mask.readUInt32BE(20),512);
  const sw=file('sw.js');

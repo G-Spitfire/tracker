@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
-const base=__dirname;
+const base=path.resolve(__dirname,'..');
 const catalog=JSON.parse(fs.readFileSync(path.join(base,'words.json'),'utf8'));
 test('every canonical word renders a complete SVG scene without changing the catalog',()=>{
  const before=JSON.stringify(catalog.words.map(w=>w.en));

@@ -38,7 +38,7 @@ jobs:
       - name: School regression tests
         run: node --test school-simple/tests/regression.test.cjs school-simple/tests/analytics.test.cjs
       - name: WordScene unit tests
-        run: node --test wordscene/*.test.cjs
+        run: node --test wordscene/tests/*.test.cjs
 
   browser-acceptance:
     runs-on: ubuntu-latest
@@ -62,7 +62,7 @@ jobs:
             if curl -fsS http://127.0.0.1:8765/wordscene/index.html >/dev/null; then break; fi
             sleep 1
           done
-          node wordscene/browser-acceptance.cjs
+          node wordscene/tests/browser-acceptance.cjs
       - name: Test School browser flows with synthetic data
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/school-http.log 2>&1 &
@@ -76,7 +76,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wordscene-mobile-ux-screenshots
-          path: wordscene/audit-screenshots/*.png
+          path: wordscene/tests/audit-screenshots/*.png
           if-no-files-found: warn
 
   live-site-acceptance:
@@ -98,4 +98,4 @@ jobs:
       - name: Test deployed GitHub Pages in desktop/mobile browsers and offline
         env:
           WS17_TEST_ORIGIN: https://g-spitfire.github.io/tracker
-        run: node wordscene/browser-acceptance.cjs
+        run: node wordscene/tests/browser-acceptance.cjs
