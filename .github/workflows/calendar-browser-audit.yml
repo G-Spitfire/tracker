@@ -32,6 +32,10 @@ jobs:
           done
           cat /tmp/calendar-server.log
           exit 1
+      - name: Test offline cache and browser reload
+        run: |
+          node --test календарь/tests/offline-cache.test.cjs
+          node календарь/tests/offline-e2e.cjs
       - name: Run browser audit
         run: node календарь/tests/browser-audit.cjs
       - name: Run calendar E2E scenarios
