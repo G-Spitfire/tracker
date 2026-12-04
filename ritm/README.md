@@ -14,3 +14,6 @@
 
 ### History 0.4.0
 Scroll weekly trends and daily activity horizontally. Select a habit by name to view its weekly volume and historical targets. Free habits are excluded from overall plan completion.
+
+## Следующая версия 0.5.0 (проектирование)
+Согласованные решения: [SPEC_0.5.0.md](SPEC_0.5.0.md). Неделя — только индивидуальные планы и матрица; Аналитика — фактические объёмы и история недельных целей каждой привычки. Общие оценки и тепловая карта удаляются в будущей версии. Текущий код пока не изменён.
