@@ -25,8 +25,9 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
    await page.evaluate(()=>render({preserveScroll:true}));
    const after=await page.evaluate(()=>window.scrollY);
    check(width+' preserve scroll',before>100&&Math.abs(after-before)<3,'before='+before+' after='+after);
-   const sticky=await page.locator('#header-filters').boundingBox();
-   check(width+' filter accessible after scroll',sticky&&sticky.y>=0&&sticky.y+sticky.height<=100);
+   const header=await page.locator('#header-filters').boundingBox();
+   check(width+' grades header scrolls out of view',header&&header.y+header.height<0);
+   check(width+' grades has no extra legend row',await page.locator('.grade-legend').count()===0);
    const targets=await page.evaluate(()=>[...document.querySelectorAll('button.mark,.seg button')].every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44}));
    check(width+' 44px mark and segment touch targets',targets);
    check(width+' nav identity',await page.evaluate(()=>window.__navBefore===document.querySelector('#nav').firstElementChild));
@@ -109,6 +110,40 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
    check(width+' weighted charge and empty boundaries',comparisons);
    const charts=await page.evaluate(()=>{const q=quarterRange(state.quarter),d=n=>{const t=new Date(q.start+'T12:00:00');t.setDate(t.getDate()+n);return iso(t)};state.child=0;state.tab='home';state.chart='line';state.chartLines='111';kids[0].subjects=[{name:'Test',grades:[{value:5,date:d(1),homework:true},{value:3,date:d(2),test:true},{value:4,date:d(3),homework:true,test:true}]}];render();const lines=()=>document.querySelectorAll('.home-line .chart-curve').length;const click=i=>document.querySelector('[data-action="chart-series"][data-value="'+i+'"]').click();const initial=lines()===3&&document.querySelectorAll('.chart-startpoint').length===3&&document.querySelectorAll('.chart-series strong').length===0&&document.querySelectorAll('.chart-endpoint').length===3&&document.querySelectorAll('.chart-end-label').length===3&&[...document.querySelectorAll('.chart-end-label')].every((el,i,a)=>!i||Number(el.getAttribute('y'))-Number(a[i-1].getAttribute('y'))>=15);const lineFit=[...document.querySelectorAll('.chart-series')].every(el=>el.scrollWidth<=el.clientWidth+1)&&document.querySelector('.home-line').getBoundingClientRect().width<=document.querySelector('.home-visual').getBoundingClientRect().width+1;click(1);const hidden=lines()===2&&localStorage.getItem('school-chart-lines-0')==='101';click(2);click(0);const last=lines()===1;click(1);click(2);const restored=lines()===3;state.tab='profile';profilePage='profile';render();document.querySelector('[data-action=child][data-value="1"]').click();const other=state.chartLines==='100';document.querySelector('[data-action=child][data-value="0"]').click();const personal=other&&state.chartLines==='111';state.tab='home';const fit=[];for(const theme of ['light','dark']){state.theme=theme;state.chart='ring';render();fit.push([...document.querySelectorAll('.home-legend-item')].every(el=>el.scrollWidth<=el.clientWidth+1)&&document.documentElement.scrollWidth<=innerWidth+1&&document.querySelectorAll('.home-legend-item small').length===4)}return {initial,hidden,last,restored,personal,lineFit,fit:fit.every(Boolean)}});
    check(width+' chart series controls and ring layout',Object.values(charts).every(Boolean),JSON.stringify(charts));
+   if(width===375){
+    const design=await page.evaluate(()=>{
+      state.motion=false;state.motionKpi=false;state.motionCharts=false;state.child=0;state.chart='line';state.chartLines='111';state.tab='home';
+      const q=quarterRange(state.quarter),date=n=>{const t=new Date(q.start+'T12:00:00');t.setDate(t.getDate()+n);return iso(t)};
+      const mk=values=>values.map((value,i)=>({name:'S'+i,grades:[{value,date:date(1)},{value,date:date(2),homework:true,test:true},{value,date:date(3),test:true}]}));
+      const css=(e,k)=>getComputedStyle(e)[k];
+      const risk=[];const paint=[];
+      for(const [palette,theme] of [['classic','light'],['classic','dark'],['lavender','dark']]){
+        state.palette=palette;state.theme=theme;
+        for(const values of [[5,4,5,3],[5,4,3,2]]){
+          kids[0].subjects=mk(values);render();const tile=document.querySelector('[data-risk]'),regular=document.querySelector('.stat-tile:not([data-risk])');
+          risk.push(!!tile&&['backgroundColor','boxShadow'].every(k=>css(tile,k)===css(regular,k))&&css(tile.querySelector('.stat-value'),'color')===css(regular.querySelector('.stat-value'),'color')&&css(tile.querySelector('.stat-icon'),'color')!==css(regular.querySelector('.stat-icon'),'color'));
+        }
+        if(palette==='classic')paint.push(css(document.querySelector('.home-line .chart-curve'),'stroke'));
+      }
+      kids[0].subjects=mk([5,4,5,3]);render();const charge=document.querySelector('[data-charge]'),battery=charge.querySelector('[data-charge-segment]');
+      const yellow=charge.textContent.trim()==='75%'&&css(charge,'color')==='rgb(255, 215, 64)'&&css(battery,'fill')===css(charge,'color');
+      const series=[...document.querySelectorAll('.home-line .chart-curve')].map(e=>css(e,'stroke'));
+      const labels=[...document.querySelectorAll('.chart-end-label')].map(e=>css(e,'fill'));
+      const lineColors=series.includes('rgb(255, 255, 255)')&&series.includes('rgb(68, 242, 219)')&&series.includes('rgb(255, 215, 64)')&&series.every(c=>labels.includes(c));
+      kids[0].subjects=[...mk([2,3,4,5]),{name:'Up',grades:[3,3,5].map((value,i)=>({value,date:date(i+1)}))},{name:'Down',grades:[5,5,3].map((value,i)=>({value,date:date(i+1)}))}];state.tab='grades';state.gradesView='grades';render();
+      const up=document.querySelector('.subject-trend.up'),down=document.querySelector('.subject-trend.down');
+      const trends=css(up,'color')==='rgb(86, 230, 140)'&&css(down,'color')==='rgb(255, 161, 159)';
+      const marks=document.querySelectorAll('.subject .mark');marks[0].classList.add('new');marks[1].classList.add('has-remark');
+      const dots=getComputedStyle(marks[0],'::after').backgroundColor==='rgb(111, 214, 255)'&&getComputedStyle(marks[1],'::after').backgroundColor==='rgb(255, 215, 64)';
+      state.gradesView='forecast';render();const forecast=[...document.querySelectorAll('.forecast-fill')].map(e=>css(e,'backgroundColor'));
+      const forecastColors=['rgb(255, 133, 133)','rgb(255, 215, 64)','rgb(111, 214, 255)','rgb(86, 230, 140)'].every(c=>forecast.includes(c));
+      state.tab='profile';profilePage='profile';render();const swatch=document.querySelector('.theme-swatch'),choice=document.querySelector('.theme-choice');
+      const compact=swatch.getBoundingClientRect().width===30&&swatch.getBoundingClientRect().height===30&&choice.getBoundingClientRect().height>=44;
+      const avatars=[...document.querySelectorAll('.role-avatar')].every(e=>!e.querySelector('.role-avatar-bg')||css(e.querySelector('.role-avatar-bg'),'fill')==='none');
+      return {risk:risk.every(Boolean),classicColors:paint[0]==='rgb(128, 85, 232)'&&paint[1]==='rgb(167, 139, 250)',yellow,lineColors,trends,dots,forecastColors,compact,avatars};
+    });
+    for(const [name,passed] of Object.entries(design))check(width+' design '+name,passed);
+   }
    await context.close();
   }
   // Notification regression: late grade, first snapshot, duplicate, read, per-child, two-day window.

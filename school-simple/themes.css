@@ -5,7 +5,6 @@ html[data-premium=on][data-palette=lavender] body{background:linear-gradient(145
 html[data-palette=lavender] .seg button.active,html[data-palette=lavender] .detail-box{background:var(--surface)}
 html[data-palette=lavender] .detail-box .modal-button:not(.primary){background:var(--soft)}
 html[data-palette=lavender] .modal-button.primary{background:#fff;color:#34216b}
-html[data-palette=lavender]{--charge-graphic-5:var(--grade-ink-5);--charge-graphic-3:var(--grade-ink-3);--charge-graphic-2:var(--grade-ink-2)}
 .theme-swatch[data-swatch=lavender]{background:linear-gradient(135deg,#8c20bd,#5e20c7)}
 .theme-choice{min-width:0;overflow-wrap:anywhere}
 
@@ -13,11 +12,13 @@ html[data-palette=lavender]{--charge-graphic-5:var(--grade-ink-5);--charge-graph
 html[data-premium=on][data-palette=lavender]{
  --fg:#ffffff;--muted:#f4efff;--accent-text:#ffffff;--accent:#ffffff;--accent-fill:#ffffff;--accent-on:#34216b;
  --line:#ffffff75;--soft:#ffffff18;--premium-tile:#ffffff12;--premium-edge:#ffffff40;
- --grade-5:#b8ffcf;--grade-4:#c8e3ff;--grade-3:#ffe398;--grade-2:#ffdee1;
- --grade-ink-5:#b8ffcf;--grade-ink-4:#c8e3ff;--grade-ink-3:#ffe398;--grade-ink-2:#ffdee1;
- --line-overall:#ffffff;--line-homework:#ffe0f4;--line-tests:#a5fff0;
- --line-ink-overall:#ffffff;--line-ink-homework:#ffe0f4;--line-ink-tests:#a5fff0;
- --risk-bg:#592044;--risk-edge:#ffb6ca;--risk-icon:#ffdee1;--event:#d4e5ff;
+ --grade-5:#56E68C;--grade-4:#6FD6FF;--grade-3:#FFD740;--grade-2:#FF8585;--chart-3:#FFD740;
+ --grade-ink-5:#56E68C;--grade-ink-4:#6FD6FF;--grade-ink-3:#FFD740;--grade-ink-2:#FFA19F;
+ --charge-graphic-5:#56E68C;--charge-graphic-3:#FFD740;--charge-graphic-2:#FFB8AD;
+ --charge-ink-5:var(--charge-graphic-5);--charge-ink-3:var(--charge-graphic-3);--charge-ink-2:var(--charge-graphic-2);
+ --line-overall:#ffffff;--line-homework:#44F2DB;--line-tests:#FFD740;
+ --line-ink-overall:var(--line-overall);--line-ink-homework:var(--line-homework);--line-ink-tests:var(--line-tests);
+ --risk-icon:var(--grade-ink-2);--event:#6FD6FF;
 }
 html[data-premium=on][data-palette=lavender]{--bg:#7823c4;--surface:#6420a8}
 html[data-premium=on][data-palette=lavender] body{background:linear-gradient(145deg,#8c20bd,#5e20c7) fixed}
@@ -34,5 +35,12 @@ html[data-palette=lavender] .filter-trigger.active{background:#fff;color:#34216b
 .theme-swatch[data-swatch=dark]{background:#09090b;border:1px solid #6b7280}
 html[data-theme=dark] .seg button.active{background:var(--accent-fill);color:var(--accent-on);box-shadow:none}
 html[data-palette=lavender] .seg button.active{background:#fff;color:#34216b;box-shadow:none}
-html[data-palette=lavender] .stat-tile[data-risk=critical]{background:#592044}
-html[data-palette=lavender] .stat-tile[data-risk=warning]{background:#702d91}
+/* Dark theme defaults must not override the violet graph's semantic label colors. */
+html[data-palette=lavender] .home-line text{fill:var(--fg)}
+html[data-palette=lavender] .home-line .chart-end-label[fill="var(--line-ink-overall)"]{fill:var(--line-ink-overall)}
+html[data-palette=lavender] .home-line .chart-end-label[fill="var(--line-ink-homework)"]{fill:var(--line-ink-homework)}
+html[data-palette=lavender] .home-line .chart-end-label[fill="var(--line-ink-tests)"]{fill:var(--line-ink-tests)}
+html[data-palette=lavender] .home-line .chart-curve{stroke-width:3}
+html[data-palette=lavender] .home-line line{stroke-opacity:.9}
+html[data-palette=lavender] .charge-battery>rect:first-child,html[data-palette=lavender] .charge-battery>rect:nth-child(2){opacity:.9}
+html[data-palette=lavender] .charge-battery>rect:not([data-charge-segment]):nth-child(n+3){opacity:.22}
