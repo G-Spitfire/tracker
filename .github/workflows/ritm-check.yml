@@ -2,9 +2,9 @@ name: Ritm checks
 on:
   push:
     branches: ['main', 'ritm/0.3.0', 'ritm/0.4.0']
-    paths: ['ritm/**', 'ritm-v0.1.html', 'ritm-sw.js', 'ritm-version.json', '.github/workflows/ritm-check.yml']
+    paths: ['ritm/**', '.github/scripts/build-pages.py', '.github/workflows/ritm-check.yml']
   pull_request:
-    paths: ['ritm/**', 'ritm-v0.1.html', 'ritm-sw.js', '.github/workflows/ritm-check.yml']
+    paths: ['ritm/**', '.github/scripts/build-pages.py', '.github/workflows/ritm-check.yml']
 permissions:
   contents: read
 jobs:
@@ -15,12 +15,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node ritm/tests/smoke.cjs
+      - run: python3 .github/scripts/build-pages.py _site
+      - run: cd _site && node ritm/tests/smoke.cjs
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium webkit
-      - run: node ritm/tests/browser.cjs
+      - run: cd _site && node ritm/tests/browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ritm-history-screens
-          path: ritm-screens/*.png
+          path: _site/ritm-screens/*.png
