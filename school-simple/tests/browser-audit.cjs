@@ -178,7 +178,7 @@ async function run() {
         record(view,'line chart fills available width',graph.ratio>=0.94,graph);
         const compact=await page.evaluate(()=>{const g=document.querySelector('.stats-grid'),s=document.querySelector('.home-switch .seg'),v=document.querySelector('.home-visual');return {edge:Math.round(g.getBoundingClientRect().left-document.querySelector('.app').getBoundingClientRect().left),gap:parseFloat(getComputedStyle(g).gap),height:Math.round(s.getBoundingClientRect().height),chartGap:Math.round(v.getBoundingClientRect().top-s.getBoundingClientRect().bottom)}});record(view,'compact home geometry',compact.edge===6&&compact.gap===6&&compact.height===32&&compact.chartGap===4,compact);
       }
-      if(tab==='grades'){record(view,'grade filters in header',await page.locator('#header-filters #tests-toggle').count()===1&&await page.locator('.grades-column-header').count()===1);}
+      if(tab==='grades'){record(view,'grade filters in header',await page.locator('#header-filters.filter-trigger').count()===1&&await page.locator('.grades-column-header').count()===1);}
       if(tab==='schedule'){
         await page.evaluate(()=>{state.date='2026-11-20';render();});
         const layout=await page.evaluate(()=>{
@@ -280,12 +280,13 @@ async function run() {
     record(view,'personal rose restored',await page.locator('html').getAttribute('data-palette')==='rose');
     for(const palette of ['classic','lavender','rose']){
       await page.locator('[data-action="palette"][data-value="'+palette+'"]').click();
-      for(const mode of ['light','dark','system']){
-        await page.locator('[data-action="theme"][data-value="'+mode+'"]').click();
+      for(const mode of palette==='classic'?['light','dark','system']:['fixed']){
+        if(palette==='classic')await page.locator('[data-action="theme"][data-value="'+mode+'"]').click();
+        else record(view,palette+' hides mode controls',await page.locator('[data-action="theme"]').count()===0);
         const g=await geometry(page);
-        record(view,palette+'/'+mode+' profile',!g.overflow&&!g.offenders.length&&await page.locator('html').getAttribute('data-palette')===palette&&await page.locator('html').getAttribute('data-theme')===mode,g);
+        record(view,palette+'/'+mode+' profile',!g.overflow&&!g.offenders.length&&await page.locator('html').getAttribute('data-palette')===palette&&await page.locator('html').getAttribute('data-theme')===(mode==='fixed'?'dark':mode),g);
         if(mode!=='system'){
-          const expected={classic:{light:'#f5f5f7',dark:'#000000'},lavender:{light:'#f6f3fc',dark:'#181320'},rose:{light:'#fff5f7',dark:'#20151b'}}[palette][mode];
+          const expected={classic:{light:'#f5f5f7',dark:'#000000'},lavender:{fixed:'#9225e8'},rose:{fixed:'#5842c2'}}[palette][mode];
           const bg=await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase());
           record(view,palette+'/'+mode+' palette tokens',bg===expected,{bg,expected});
           await page.screenshot({path:path.join(OUT,view+'-'+palette+'-'+mode+'-profile.png'),fullPage:false});
