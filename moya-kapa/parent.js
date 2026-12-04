@@ -14,8 +14,33 @@ function isOpen(){return unlockedUntil>Date.now()}
 function lock(){unlockedUntil=0;clearTimeout(lockTimer);mode='login';render()}
 function unlock(){unlockedUntil=Date.now()+5*60*1000;clearTimeout(lockTimer);lockTimer=setTimeout(lock,5*60*1000);mode='home';render()}
 async function render(){if(!isOpen()&&mode!=='login')mode='login';const back=$('parentBack');back.innerHTML=icon('arrow-left')+(mode==='login'||mode==='home'?' На главную':' Назад');if(mode==='login')return login();if(mode==='home')return home();if(mode==='sessions')return sessionsPage();if(mode==='nights')return nightsPage();if(mode==='journal')return journalPage()}
-async function login(){const rec=await get('meta','parent-pin');if(!rec){$('parentContent').innerHTML='<div class="parent-auth"><div class="parent-symbol">'+icon('shield-check')+'</div><h2>Создать родительский PIN</h2><p>Задай четырёхзначный код. Он будет нужен для исправления дневных и ночных отметок.</p><label>Новый PIN<input id="pinFirst" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></label><label>Повтори PIN<input id="pinSecond" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></label><button class="primary" id="pinCreate">Создать PIN</button><p class="parent-note">PIN хранится на устройстве в виде криптографического хеша.</p></div>';$('pinCreate').onclick=async()=>{const a=$('pinFirst').value,b=$('pinSecond').value;if(!/^\d{4}$/.test(a)||a!==b){say('Введи одинаковые четыре цифры');return}if(!crypto.subtle){say('Открой приложение через HTTPS');return}const s=salt();await put('meta',{key:'parent-pin',salt:hex(s),hash:await hash(a,s)});unlock()};return}
-$('parentContent').innerHTML='<div class="parent-auth"><div class="parent-symbol">'+icon('lock-keyhole')+'</div><h2>Родительский доступ</h2><p>Введи четырёхзначный PIN</p><input id="pinLogin" class="pin-input" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••"><button class="primary" id="pinEnter">Продолжить</button><p class="parent-note">Доступ автоматически закроется через 5 минут.</p></div>';$('pinEnter').onclick=async()=>{if(Date.now()<lockedUntil)return say('Подожди минуту и попробуй снова');const p=$('pinLogin').value;if(!/^\d{4}$/.test(p))return say('Введи четыре цифры');const h=await hash(p,fromHex(rec.salt));if(h!==rec.hash){if(++attempts>=5){attempts=0;lockedUntil=Date.now()+60000}return say('Неверный PIN')}attempts=0;unlock()}}
+let pinRender=0;
+async function login(){
+ const ticket=++pinRender,rec=await get('meta','parent-pin');
+ if(ticket!==pinRender||mode!=='login')return;
+ const root=$('parentContent');
+ let digits='',first='',confirming=false,busy=false;
+ const keys=['1','2','3','4','5','6','7','8','9','','0','del'].map(k=>k?'<button type="button" class="kapa-pin-key'+(k==='del'?' kapa-pin-delete':'')+'" data-pin-key="'+k+'" aria-label="'+(k==='del'?'Удалить цифру':k)+'">'+(k==='del'?'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-7 7 7 7h12zM12 9l6 6m0-6-6 6"/></svg>':k)+'</button>':'<span aria-hidden="true"></span>').join('');
+ root.innerHTML='<div class="parent-auth kapa-pin"><div class="parent-symbol">'+icon(rec?'lock-keyhole':'shield-check')+'</div><h2 id="kapaPinTitle">'+(rec?'Введите PIN-код':'Создайте PIN-код')+'</h2><p id="kapaPinHint">'+(rec?'Родительский доступ':'Выберите четыре цифры')+'</p><div class="kapa-pin-dots" role="status" aria-label="Введено 0 из 4 цифр">'+Array.from({length:4},()=>'<span aria-hidden="true"></span>').join('')+'</div><p class="kapa-pin-error" role="alert"></p><div class="kapa-pin-grid">'+keys+'</div><p class="parent-note">'+(rec?'Доступ автоматически закроется через 5 минут.':'PIN хранится на этом устройстве.')+'</p></div>';
+ const panel=root.querySelector('.kapa-pin'),dots=panel.querySelector('.kapa-pin-dots'),error=panel.querySelector('.kapa-pin-error');
+ const current=()=>ticket===pinRender&&mode==='login'&&panel.isConnected&&!$('page-parent').hidden;
+ function paint(){dots.setAttribute('aria-label','Введено '+digits.length+' из 4 цифр');[...dots.children].forEach((el,i)=>el.classList.toggle('filled',i<digits.length))}
+ function fail(msg){digits='';paint();error.textContent=msg;dots.classList.remove('kapa-pin-shake');void dots.offsetWidth;dots.classList.add('kapa-pin-shake')}
+ async function verify(){busy=true;try{
+  if(!rec){
+   if(!confirming){first=digits;digits='';confirming=true;paint();$('kapaPinTitle').textContent='Повторите PIN-код';$('kapaPinHint').textContent='Введите те же четыре цифры';return}
+   if(digits!==first){first='';confirming=false;$('kapaPinTitle').textContent='Создайте PIN-код';$('kapaPinHint').textContent='Выберите четыре цифры';return fail('Коды не совпадают')}
+   const s=salt(),h=await hash(digits,s);if(!current())return;await put('meta',{key:'parent-pin',salt:hex(s),hash:h});if(current())unlock();return
+  }
+  if(Date.now()<lockedUntil)return fail('Подождите минуту и попробуйте снова');
+  const h=await hash(digits,fromHex(rec.salt));if(!current())return;
+  if(h!==rec.hash){if(++attempts>=5){attempts=0;lockedUntil=Date.now()+60000;return fail('Подождите минуту и попробуйте снова')}return fail('Неверный PIN-код')}
+  attempts=0;unlock()
+ }catch{if(current())fail('Не удалось проверить PIN-код')}finally{busy=false}}
+ function key(k){if(busy||!current())return;error.textContent='';if(k==='del')digits=digits.slice(0,-1);else if(/^[0-9]$/.test(k)&&digits.length<4)digits+=k;paint();if(digits.length===4)verify()}
+ panel.addEventListener('click',e=>{const b=e.target.closest('[data-pin-key]');if(b)key(b.dataset.pinKey)});
+ panel.addEventListener('keydown',e=>{if(/^[0-9]$/.test(e.key)||e.key==='Backspace'){e.preventDefault();key(e.key==='Backspace'?'del':e.key)}});
+}
 function home(){$('parentContent').innerHTML='<div class="parent-top"><div><h2>Родительский доступ</h2><p>Корректировка учёта Полины</p></div><button class="parent-lock" id="parentLock">'+icon('lock')+'</button></div><div class="parent-menu"><button data-go="sessions"><span>'+icon('clock')+'</span><b>Дневные сеансы</b><small>Изменить, добавить или удалить</small></button><button data-go="nights"><span>'+icon('moon')+'</span><b>Ночные отметки</b><small>Носила / не носила</small></button><button data-go="journal"><span>'+icon('history')+'</span><b>Журнал изменений</b><small>История корректировок</small></button></div>';$('parentLock').onclick=lock;document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{mode=b.dataset.go;render()})}
 const header=t=>'<h2>'+t+'</h2>';
 const dateControl=()=>'<label class="parent-date">Дата<input id="parentDate" type="date" value="'+chosen+'"></label>';
