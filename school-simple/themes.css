@@ -1,5 +1,5 @@
 /* Classic inherits original tokens. Legacy palette IDs preserve saved preferences. */
-html[data-premium=on][data-palette=lavender],html[data-premium=on][data-palette=rose]{--fg:#fff;--muted:#f0e9ff;--line:#ffffff42;--soft:#ffffff24;--premium-tile:#ffffff20;--premium-edge:#ffffff32;--accent:#fff;--accent-fill:#fff;--accent-on:#34216b;--grade-ink-5:#b8ffcf;--grade-ink-3:#ffe398;--grade-ink-2:#ffc1c8}
+html[data-premium=on][data-palette=lavender],html[data-premium=on][data-palette=rose]{--fg:#fff;--muted:#f0e9ff;--line:#ffffff42;--soft:#ffffff24;--premium-tile:#ffffff20;--premium-edge:#ffffff32;--accent:#fff;--accent-fill:#fff;--accent-on:#34216b;--grade-ink-5:#b8ffcf;--grade-ink-3:#ffe398;--grade-ink-2:#ffdee1}
 html[data-premium=on][data-palette=lavender]{--bg:#9225e8;--surface:#7620bc}
 html[data-premium=on][data-palette=rose]{--bg:#5842c2;--surface:#4934a7}
 html[data-premium=on][data-palette=lavender] body{background:linear-gradient(145deg,#b51fe5,#7424df) fixed}
@@ -18,11 +18,11 @@ html[data-theme=dark] .theme-swatch[data-swatch=classic]{background:linear-gradi
 html[data-premium=on][data-palette=lavender],html[data-premium=on][data-palette=rose]{
  --fg:#ffffff;--muted:#f4efff;--accent-text:#ffffff;--accent:#ffffff;--accent-fill:#ffffff;--accent-on:#34216b;
  --line:#ffffff75;--soft:#ffffff18;--premium-tile:#ffffff12;--premium-edge:#ffffff40;
- --grade-5:#b8ffcf;--grade-4:#c8e3ff;--grade-3:#ffe398;--grade-2:#ffc1c8;
- --grade-ink-5:#b8ffcf;--grade-ink-4:#c8e3ff;--grade-ink-3:#ffe398;--grade-ink-2:#ffc1c8;
- --line-overall:#ffffff;--line-homework:#ffd0ef;--line-tests:#a5fff0;
- --line-ink-overall:#ffffff;--line-ink-homework:#ffd0ef;--line-ink-tests:#a5fff0;
- --risk-bg:#592044;--risk-edge:#ffb6ca;--risk-icon:#ffc1c8;--event:#d4e5ff;
+ --grade-5:#b8ffcf;--grade-4:#c8e3ff;--grade-3:#ffe398;--grade-2:#ffdee1;
+ --grade-ink-5:#b8ffcf;--grade-ink-4:#c8e3ff;--grade-ink-3:#ffe398;--grade-ink-2:#ffdee1;
+ --line-overall:#ffffff;--line-homework:#ffe0f4;--line-tests:#a5fff0;
+ --line-ink-overall:#ffffff;--line-ink-homework:#ffe0f4;--line-ink-tests:#a5fff0;
+ --risk-bg:#592044;--risk-edge:#ffb6ca;--risk-icon:#ffdee1;--event:#d4e5ff;
 }
 html[data-premium=on][data-palette=lavender]{--bg:#7823c4;--surface:#6420a8}
 html[data-premium=on][data-palette=lavender] body{background:linear-gradient(145deg,#8c20bd,#5e20c7) fixed}
