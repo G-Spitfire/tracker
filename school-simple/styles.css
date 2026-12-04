@@ -566,3 +566,5 @@ html[data-premium=on] .subject .marks .goal-mark::before,.subject .marks .goal-m
 @keyframes sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
 @keyframes sheet-out{from{transform:translateY(0)}to{transform:translateY(100%)}}
 @media(prefers-reduced-motion:no-preference){html[data-motion=on] .bottom-sheet .detail-box{animation:sheet-in 200ms ease-out both}html[data-motion=on] .bottom-sheet.motion-closing .detail-box{animation:sheet-out 150ms ease-in both}}
+
+.goal-empty{padding:24px 12px;color:var(--fg);line-height:1.5;text-align:center}
