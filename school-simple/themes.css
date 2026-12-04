@@ -1,19 +1,15 @@
-/* Palette layer. Classic inherits the original mode tokens unchanged. */
-html[data-premium=on][data-palette=lavender]{--bg:#F6F3FC;--surface:#F6F3FC;--soft:#EAE3F6;--fg:#342B48;--muted:#655779;--line:#D8CDE9;--premium-tile:#EAE3F6;--premium-edge:#D8CDE9}
-html[data-premium=on][data-palette=lavender][data-theme=dark]{--bg:#181320;--surface:#181320;--soft:#292236;--fg:#EDE5FA;--muted:#BFB0D6;--line:#443653;--premium-tile:#292236;--premium-edge:#443653}
-@media(prefers-color-scheme:dark){html[data-premium=on][data-palette=lavender][data-theme=system]{--bg:#181320;--surface:#181320;--soft:#292236;--fg:#EDE5FA;--muted:#BFB0D6;--line:#443653;--premium-tile:#292236;--premium-edge:#443653}
-}
-html[data-premium=on][data-palette=rose]{--bg:#FFF5F7;--surface:#FFF5F7;--soft:#F6E3E9;--fg:#4C303C;--muted:#765363;--line:#E8CCD7;--premium-tile:#F6E3E9;--premium-edge:#E8CCD7}
-html[data-premium=on][data-palette=rose][data-theme=dark]{--bg:#20151B;--surface:#20151B;--soft:#35232C;--fg:#F9E4ED;--muted:#D5B2C2;--line:#503744;--premium-tile:#35232C;--premium-edge:#503744}
-@media(prefers-color-scheme:dark){html[data-premium=on][data-palette=rose][data-theme=system]{--bg:#20151B;--surface:#20151B;--soft:#35232C;--fg:#F9E4ED;--muted:#D5B2C2;--line:#503744;--premium-tile:#35232C;--premium-edge:#503744}
-}
+/* Classic inherits original tokens. Legacy palette IDs preserve saved preferences. */
+html[data-premium=on][data-palette=lavender],html[data-premium=on][data-palette=rose]{--fg:#fff;--muted:#f0e9ff;--line:#ffffff42;--soft:#ffffff24;--premium-tile:#ffffff20;--premium-edge:#ffffff32;--accent:#fff;--accent-fill:#fff;--accent-on:#34216b;--grade-ink-5:#b8ffcf;--grade-ink-3:#ffe398;--grade-ink-2:#ffc1c8}
+html[data-premium=on][data-palette=lavender]{--bg:#9225e8;--surface:#7620bc}
+html[data-premium=on][data-palette=rose]{--bg:#5842c2;--surface:#4934a7}
+html[data-premium=on][data-palette=lavender] body{background:linear-gradient(145deg,#b51fe5,#7424df) fixed}
+html[data-premium=on][data-palette=rose] body{background:#5842c2}
 html:is([data-palette=lavender],[data-palette=rose]) .seg button.active,html:is([data-palette=lavender],[data-palette=rose]) .detail-box{background:var(--surface)}
 html:is([data-palette=lavender],[data-palette=rose]) .detail-box .modal-button:not(.primary){background:var(--soft)}
+html:is([data-palette=lavender],[data-palette=rose]) .modal-button.primary{background:#fff;color:#34216b}
 html:is([data-palette=lavender],[data-palette=rose]){--charge-graphic-5:var(--grade-ink-5);--charge-graphic-3:var(--grade-ink-3);--charge-graphic-2:var(--grade-ink-2)}
-.theme-swatch[data-swatch=lavender]{background:linear-gradient(135deg,#F6F3FC 50%,#C7B6E3 50%)}
-.theme-swatch[data-swatch=rose]{background:linear-gradient(135deg,#FFF5F7 50%,#DDBBC9 50%)}
+.theme-swatch[data-swatch=lavender]{background:linear-gradient(135deg,#c21af5,#7924f5)}
+.theme-swatch[data-swatch=rose]{background:#5842c2}
 html[data-theme=dark] .theme-swatch[data-swatch=classic]{background:linear-gradient(135deg,#000 50%,#484848 50%)}
-html[data-theme=dark] .theme-swatch[data-swatch=lavender]{background:linear-gradient(135deg,#181320 50%,#75628F 50%)}
-html[data-theme=dark] .theme-swatch[data-swatch=rose]{background:linear-gradient(135deg,#20151B 50%,#946577 50%)}
-@media(prefers-color-scheme:dark){html[data-theme=system] .theme-swatch[data-swatch=classic]{background:linear-gradient(135deg,#000 50%,#484848 50%)}html[data-theme=system] .theme-swatch[data-swatch=lavender]{background:linear-gradient(135deg,#181320 50%,#75628F 50%)}html[data-theme=system] .theme-swatch[data-swatch=rose]{background:linear-gradient(135deg,#20151B 50%,#946577 50%)}}
-
+@media(prefers-color-scheme:dark){html[data-theme=system] .theme-swatch[data-swatch=classic]{background:linear-gradient(135deg,#000 50%,#484848 50%)}}
+.theme-choice{min-width:0;overflow-wrap:anywhere}

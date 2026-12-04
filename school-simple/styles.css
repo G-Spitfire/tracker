@@ -550,3 +550,19 @@ html[data-theme=dark]{--grade-ink-5:var(--grade-5);--grade-ink-4:var(--grade-4);
 
 /* Role avatars and profile entry */
 .role-avatar{display:block;flex:none;color:#8971af}.role-avatar-bg{fill:#eee6f8}.role-matvey{color:#6378a2}.role-matvey .role-avatar-bg{fill:#e4e8f5}.role-parent{color:#627879}.role-parent .role-avatar-bg{fill:#e5e9e9}html[data-theme=dark] .role-polina{color:#c4afe8}html[data-theme=dark] .role-polina .role-avatar-bg{fill:#382b4c}html[data-theme=dark] .role-matvey{color:#aebfe5}html[data-theme=dark] .role-matvey .role-avatar-bg{fill:#29364b}html[data-theme=dark] .role-parent{color:#b1c9c6}html[data-theme=dark] .role-parent .role-avatar-bg{fill:#2b3c3a}@media(prefers-color-scheme:dark){html[data-theme=system] .role-polina{color:#c4afe8}html[data-theme=system] .role-polina .role-avatar-bg{fill:#382b4c}html[data-theme=system] .role-matvey{color:#aebfe5}html[data-theme=system] .role-matvey .role-avatar-bg{fill:#29364b}html[data-theme=system] .role-parent{color:#b1c9c6}html[data-theme=system] .role-parent .role-avatar-bg{fill:#2b3c3a}}.own-profile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px}.own-profile .role-avatar{width:76px;height:76px}.own-profile strong{font-size:20px}.parent-role-label{text-align:center;color:var(--muted);font-size:13px;margin:8px 0}.access-screen .parent-entry{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;border:1px solid var(--line);border-radius:var(--radius-panel);background:var(--surface);margin-top:12px;padding:8px 12px;text-align:left;color:var(--fg)}.parent-entry .role-avatar{width:44px;height:44px}.parent-entry span{flex:1;font-weight:600}.profile-logout-main{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:8px;border:0;background:transparent;font:inherit;font-weight:500;color:#c44248;cursor:pointer}.pin-identity .role-avatar{width:56px;height:56px}
+
+/* Dialogs remain centered; contextual controls use a bottom sheet. */
+#header-filters.filter-trigger{margin-left:auto;transform:none;min-width:44px;min-height:44px}
+.filter-trigger.active{color:var(--accent);background:var(--soft);border-radius:var(--radius-control)}
+.subject .marks .goal-mark{cursor:default;color:var(--grade-ink-5,var(--grade-5));pointer-events:none}
+html[data-premium=on] .subject .marks .goal-mark::before,.subject .marks .goal-mark::before{background:transparent;border:1.5px dashed currentColor;box-shadow:none}
+.detail-overlay.bottom-sheet{place-items:end center;padding:0}
+.bottom-sheet .detail-box{width:min(100%,520px);box-sizing:border-box;max-height:85dvh;border-radius:var(--radius-panel) var(--radius-panel) 0 0;padding-bottom:calc(var(--space-4) + env(safe-area-inset-bottom,0px))}
+.bottom-sheet .detail-box::before{content:"";width:36px;height:4px;background:var(--muted);opacity:.5;border-radius:4px;align-self:center;flex:none;margin-bottom:12px}
+.sheet-filter{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line);font-size:var(--font-body)}
+.sheet-filter input{appearance:none;flex:none;width:44px;height:26px;border-radius:20px;background:var(--line);margin:0;position:relative;cursor:pointer}
+.sheet-filter input::before{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;background:#fff;border-radius:50%}
+.sheet-filter input:checked{background:#159a62}.sheet-filter input:checked::before{left:21px}
+@keyframes sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes sheet-out{from{transform:translateY(0)}to{transform:translateY(100%)}}
+@media(prefers-reduced-motion:no-preference){html[data-motion=on] .bottom-sheet .detail-box{animation:sheet-in 200ms ease-out both}html[data-motion=on] .bottom-sheet.motion-closing .detail-box{animation:sheet-out 150ms ease-in both}}
