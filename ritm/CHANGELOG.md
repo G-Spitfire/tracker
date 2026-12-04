@@ -30,3 +30,10 @@
 - Weekly trend with horizontal scrolling and individual habit selection.
 - Daily activity matrix, historical goals and fixed chart axis.
 - Browser regression checks and WebKit screenshots for 1, 4, 12 and 52 weeks.
+
+## 0.5.0 — запланировано, не выпущено
+- Удаление агрегированных KPI, общего графика и тепловой карты.
+- Аналитика каждой привычки: факт, недели с достигнутой целью, столбцы и исторические недельные цели, детализация недели.
+- Периоды 4/12/52 недели и всё время, фильтр архива, текущая неделя отдельно.
+- Единая визуальная система и компактная матрица.
+- Полная спецификация: [SPEC_0.5.0.md](SPEC_0.5.0.md). Код и версия приложения не изменены.
