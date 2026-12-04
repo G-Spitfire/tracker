@@ -22,7 +22,7 @@ daily.versions.push({from:'2026-11-30',kind:'time',plan:'free',goal:1,step:5,day
 assert.equal(ctx.analyticsWeek(daily,ctx.monday,'time').g,null);
 assert.equal(ctx.analyticsTotals(ctx.analyticsWeeks(daily,'4','time')).n,100);
 const html=fs.readFileSync('ritm-v0.1.html','utf8'),sw=fs.readFileSync('ritm-sw.js','utf8');
-for(const p of ['ritm/app.js?v=0.5.0','ritm/styles.css?v=0.5.0']){assert.ok(html.includes(p));assert.ok(sw.includes(p));}
+for(const p of ['ritm/app.js?v=0.5.1','ritm/styles.css?v=0.5.1']){assert.ok(html.includes(p));assert.ok(sw.includes(p));}
 for(const asset of ['ritm/assets/icons.js']){
   assert.ok(html.includes(asset), 'Current entry must load '+asset);
   assert.ok(sw.includes(asset), 'Offline shell must cache '+asset);
