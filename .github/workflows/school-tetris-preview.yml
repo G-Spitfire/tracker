@@ -15,10 +15,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test school-simple/tetris.test.cjs
+      - run: node --test school-simple/tests/tetris.test.cjs
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium webkit
-      - run: node school-simple/tetris.browser.cjs
+      - run: node school-simple/tests/tetris.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

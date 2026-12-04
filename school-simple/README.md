@@ -55,7 +55,7 @@ PWA для просмотра оценок, расписания и домашн
 Локальные тесты:
 
 ```sh
-node --test school-simple/tests/analytics.test.cjs school-simple/tests/regression.test.cjs school-simple/tetris.test.cjs
+node --test school-simple/tests/analytics.test.cjs school-simple/tests/regression.test.cjs school-simple/tests/tetris.test.cjs
 ```
 
 Браузерные проверки запускаются в GitHub Actions для изменений School: Chromium/WebKit, все палитры, несколько ширин, интерактивные сценарии, офлайн, Tetris. Браузерная эмуляция не заменяет проверку установленной PWA на реальном iPhone SE 2022. Условия синхронизации и расписания Collector 2.0 проверяются отдельно, вне данной ревизии.

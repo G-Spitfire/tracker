@@ -3,8 +3,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const E=require('./engine.js');
-const root=__dirname;
+const E=require('../engine.js');
+const root=path.resolve(__dirname,'..');
 const file=name=>fs.readFileSync(path.join(root,name),'utf8');
 
 test('learning results do not record response duration',()=>{

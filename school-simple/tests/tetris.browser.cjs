@@ -1,4 +1,4 @@
-// Run with a locally installed Playwright: node school-simple/tetris.browser.cjs
+// Run with a locally installed Playwright: node school-simple/tests/tetris.browser.cjs
 const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
@@ -10,7 +10,7 @@ const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.jso
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':url.pathname.slice(1);
   if(name==='school-sync-client.js'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end('window.SchoolSync={readCached:async()=>null,sync:async()=>({data:'+JSON.stringify(fixture)+',source:"cache"})}')}
-  try{const file=path.resolve(__dirname,name);if(!file.startsWith(__dirname+path.sep))throw Error('invalid path');const data=await fs.readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}
+  try{const file=path.resolve(__dirname,'..',name);if(!file.startsWith(path.resolve(__dirname,'..')+path.sep))throw Error('invalid path');const data=await fs.readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(data)}catch{res.writeHead(404);res.end()}
 });
 async function check(browserType,name,origin){
   const browser=await browserType.launch();

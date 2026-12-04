@@ -14,12 +14,12 @@ function boot({active=false}={}){
   document:doc,navigator:{},setInterval:fn=>intervals.push(fn),setTimeout:()=>1,clearTimeout:()=>{},
   localStorage:{getItem:key=>data.get(key)??null,setItem:(key,value)=>{data.set(key,value);writes.push(key)},removeItem:key=>{data.delete(key);writes.push(key)}}});
  c.window=c;c.addEventListener=(name,fn)=>events[name]=fn;
- for(const file of ['engine.js','accounts.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,file),'utf8'),c);
+ for(const file of ['engine.js','accounts.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),c);
  const E=c.WS17Engine,p=E.empty();p.words.mug={origin:'learned',schedule:{...E.newSchedule(now),nextDay:'2026-11-06'},history:[]};
  data.set('wordscene-17-lab-v1',JSON.stringify(p));
  if(active)data.set('wordscene-17-lab-active-v1',JSON.stringify(E.start(p,'new',['cat','dog','net'],[],now)));
  c.WordSceneCatalog={words:['mug','cat','dog','net'].map(en=>({id:en,en,ru:en,topics:[]})),topics:[],forWord:()=>[]};
- vm.runInContext(fs.readFileSync(path.join(__dirname,'app.js'),'utf8'),c);
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8'),c);
  return {get html(){return html},get renders(){return renders},writes,
   tomorrow(){now+=2000},tick(){intervals.forEach(fn=>fn())},event(name,event={}){events[name]?.(event)},click(action){nodes.find(n=>n.dataset.action===action).click()},
   button(action){return nodes.find(n=>n.dataset.action===action)}};

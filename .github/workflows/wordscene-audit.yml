@@ -25,4 +25,4 @@ jobs:
           node --check wordscene/app.js
           node --check wordscene/engine.js
       - name: WordScene audit regression
-        run: node --test wordscene/audit-regression.test.cjs
+        run: node --test wordscene/tests/audit-regression.test.cjs

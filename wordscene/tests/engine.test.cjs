@@ -1,5 +1,5 @@
 /* Node 18+ : node --test wordscene-17-lab/engine.test.cjs */
-const test=require('node:test'), assert=require('node:assert/strict'),E=require('./engine.js');
+const test=require('node:test'), assert=require('node:assert/strict'),E=require('../engine.js');
 const t=(day,extra=0)=>new Date(day+'T12:00:00Z').getTime()+extra;
 function lesson(p,ids=['apple','cat','dog'],start=t('2026-11-04'),fail=()=>false){
  const s=E.start(p,'new',ids,[],start);

@@ -3,8 +3,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const E=require('./engine.js');
-const app=fs.readFileSync(path.join(__dirname,'app.js'),'utf8');
+const E=require('../engine.js');
+const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
 
 test('displayed candidate is counted once, and may still be graded',()=>{
  const sel=E.beginSelection('auto');
@@ -49,7 +49,7 @@ test('exiting session uses a Paper dialog instead of native confirmation',()=>{
  assert.match(app,/case 'stopPractice':return confirmExit\(true\)/);
 });
 
-const css=fs.readFileSync(path.join(__dirname,'style.css'),'utf8');
+const css=fs.readFileSync(path.join(__dirname,'..','style.css'),'utf8');
 test('removed manual scrolling hints leave no dead markup or CSS selectors',()=>{
  assert.doesNotMatch(app,/ws-manual-(?:scroll|topics)-note/);
  assert.doesNotMatch(css,/ws-manual-(?:scroll|topics)-note/);
