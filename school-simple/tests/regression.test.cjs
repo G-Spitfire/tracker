@@ -250,3 +250,15 @@ test('weekly fives: Monday reset, Sunday total, future dates excluded, quarter i
  c.kids[0].subjects=[];
  assert.equal(run('currentWeekFives(kids[0])'),0);
 });
+
+test('goal fives: exact thresholds and maximum of three',()=>{
+ const c=setup();
+ vm.runInContext(functionSource('goalFives','showGradeFilters'),c);
+ const calc=values=>c.goalFives(values.map(value=>({value})));
+ assert.equal(calc([4,3,4,3]),1);
+ assert.equal(calc([5,5,4,5,4,5,4,5,4]),1);
+ assert.equal(calc([5,4,4]),2);
+ assert.equal(calc([5,5,4,5,5]),0);
+ assert.equal(calc(Array(20).fill(4)),0);
+ assert.equal(calc([]),0);
+});
