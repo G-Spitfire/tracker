@@ -285,10 +285,10 @@ test('risk tile is neutral at zero and signals a single at-risk subject without 
  assert.match(set([2,4,4,4]),/data-risk="critical"/);
 });
 
-test('grade trends use vector arrows and preserve numeric sign and description',()=>{
+test('grade trends use vector arrows without visible numeric delta',()=>{
  const c=setup();
  const html=vm.runInContext('subjectTrend([{value:3,date:"2026-11-17"},{value:3,date:"2026-11-18"},{value:5,date:"2026-11-19"}])',c);
- assert.match(html,/<svg/);assert.match(html,/\+2,0/);assert.match(html,/Рост среднего/);
+ assert.match(html,/<svg/);assert.doesNotMatch(html,/<\/svg>[^<]+/);assert.match(html,/Рост среднего/);
 });
 
 test('empty goal filter offers an immediate reset',()=>{

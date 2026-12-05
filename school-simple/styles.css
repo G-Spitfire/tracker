@@ -204,19 +204,13 @@ html.platform-apple .calendar button,html.platform-apple .schedule-month{font-va
 /* Subject-average trend after the latest grade in the selected quarter. */
 .subject-score{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0}.subject-trend{font-size:11px;font-weight:var(--weight-medium);line-height:1.2;font-variant-numeric:tabular-nums}.subject-trend.up{color:var(--grade-ink-5,var(--grade-5))}.subject-trend.down{color:var(--grade-ink-2,var(--grade-2))}.subject-trend.neutral{color:var(--muted)}
 
-/* Explicit vertical layout for the grade average and trend, including installed iOS PWAs. */
-.subject .row{align-items:flex-start;gap:12px}
+/* Keep the average and direction on the same baseline. */
+.subject .row{align-items:center;gap:12px}
 .subject .row>strong:first-child{min-width:0;flex:1}
-.subject .subject-score{display:grid;grid-template-columns:max-content;justify-items:end;align-content:start;row-gap:4px;flex:0 0 auto;min-width:62px}
-.subject .subject-score .subject-average{display:block;line-height:1.2}
-.subject .subject-score .subject-trend{display:block;font-size:var(--font-caption);line-height:1.2;white-space:nowrap}
-
-/* Compact subject trends: occupy unused space beside grade chips, not an extra row. */
-.subject{position:relative}
-.subject .row{padding-right:0}
-.subject .subject-score{position:static;display:block;min-width:62px;text-align:right}
-.subject .subject-score .subject-trend{position:absolute;right:0;top:31px;display:block;line-height:1.2;white-space:nowrap}
-.subject .marks{padding-right:76px;min-height:44px}
+.subject .subject-score{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:5px;flex:0 0 auto;min-width:62px}
+.subject .subject-score .subject-average{display:block;line-height:1.2;font-variant-numeric:tabular-nums}
+.subject .subject-score .subject-trend{display:grid;place-items:center;position:static;width:16px;flex:0 0 16px}
+.subject .marks{padding-right:0}
 
 /* Home screen polish: consistent KPI text baselines and compact updates. */
 
@@ -283,7 +277,7 @@ body{line-height:1.3}
 .subject .marks .mark{width:36px;min-width:36px;height:36px}
 .subject .marks .mark::before{inset:3.5px}
 .subject .marks .mark.new::after{top:5px;right:5px}
-.subject .subject-score .subject-trend{top:25px}
+
 
 .detail-overlay{position:fixed;inset:0;background:#0007;display:grid;place-items:center;z-index:30;padding:22px}
 .detail-box{display:flex;flex-direction:column;max-height:80vh;max-height:80dvh;overflow:hidden;padding:var(--space-4)}
@@ -571,7 +565,7 @@ html[data-premium=on] .subject .marks .goal-mark::before,.subject .marks .goal-m
 .chart-series[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--fg)}
 .subject .marks .mark{width:44px;min-width:44px;height:44px}
 .subject .marks .mark::before{inset:6px}
-.subject .marks .mark.new::after,.subject .marks .mark.has-remark::after{top:7px;right:7px}
+.subject .marks .mark.test-mark::after{content:'';position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--event);box-shadow:0 0 0 1px var(--soft)}
 .subject .subject-score .subject-trend svg{vertical-align:-2px;display:inline-block}
 .clear-grade-filters{display:block;margin:12px auto 0;min-height:44px;border:1px solid var(--line);border-radius:var(--radius-control);padding:8px 16px;background:var(--soft);color:var(--fg);font:inherit;cursor:pointer}
 .notice-close{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border:0;background:transparent;color:var(--fg);cursor:pointer;border-radius:var(--radius-control)}
@@ -583,3 +577,5 @@ html[data-premium=on] .subject .marks .goal-mark::before,.subject .marks .goal-m
 @media(prefers-reduced-motion:no-preference){html[data-motion=on] .bottom-sheet .detail-box{animation:sheet-in 200ms ease-out both}html[data-motion=on] .bottom-sheet.motion-closing .detail-box{animation:sheet-out 150ms ease-in both}}
 
 .goal-empty{padding:24px 12px;color:var(--fg);line-height:1.5;text-align:center}
+
+.grades-column-header>span:last-child{padding-right:21px}

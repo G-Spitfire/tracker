@@ -133,8 +133,8 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
       kids[0].subjects=[...mk([2,3,4,5]),{name:'Up',grades:[3,3,5].map((value,i)=>({value,date:date(i+1)}))},{name:'Down',grades:[5,5,3].map((value,i)=>({value,date:date(i+1)}))}];state.tab='grades';state.gradesView='grades';render();
       const up=document.querySelector('.subject-trend.up'),down=document.querySelector('.subject-trend.down');
       const trends=css(up,'color')==='rgb(86, 230, 140)'&&css(down,'color')==='rgb(255, 161, 159)';
-      const marks=document.querySelectorAll('.subject .mark');marks[0].classList.add('new');marks[1].classList.add('has-remark');
-      const dots=getComputedStyle(marks[0],'::after').backgroundColor==='rgb(111, 214, 255)'&&getComputedStyle(marks[1],'::after').backgroundColor==='rgb(255, 215, 64)';
+      kids[0].subjects[0].grades[0].test=true;kids[0].subjects[0].grades[1].test=false;kids[0].subjects[0].grades[1].remarks=[{comment:'Test'}];render();const marks=[...document.querySelectorAll('.subject .mark[data-action=grade]')];
+      const dots=marks.length>0&&marks.some(m=>m.classList.contains('test-mark'))&&marks.every(m=>{const g=JSON.parse(decodeURIComponent(m.dataset.value));return m.classList.contains('test-mark')===Boolean(g.test)&&!m.classList.contains('has-remark')&&!m.classList.contains('new')&&(!g.test||getComputedStyle(m,'::after').backgroundColor==='rgb(111, 214, 255)')})&&marks.some(m=>{const g=JSON.parse(decodeURIComponent(m.dataset.value));return !g.test&&g.remarks?.length});
       state.gradesView='forecast';render();const forecast=[...document.querySelectorAll('.forecast-fill')].map(e=>css(e,'backgroundColor'));
       const forecastColors=['rgb(255, 133, 133)','rgb(255, 215, 64)','rgb(111, 214, 255)','rgb(86, 230, 140)'].every(c=>forecast.includes(c));
       state.tab='profile';profilePage='profile';render();const swatch=document.querySelector('.theme-swatch'),choice=document.querySelector('.theme-choice');
