@@ -38,12 +38,12 @@ function setup(extra = {}) {
   context.offset=n=>{const d=new Date(context.TODAY);d.setDate(d.getDate()+n);return context.iso(d)};
   context.quarterRange = q => context.SCHOOL_QUARTERS[Number(q)-1];
   context.gradeData = () => context.kids[context.state.child].subjects.flatMap(s => s.grades).filter(g => context.inQuarter(g.date));
-  context.score = () => context.mean(context.kids[context.state.child].subjects.map(s => s.grades.filter(g => context.inQuarter(g.date))).filter(a => a.length).map(a => context.mean(a.map(g => g.value))));
+  context.score = () => vm.runInContext('cumulativeAverage(kids[state.child].subjects,quarterRange(state.quarter),quarterRange(state.quarter).end)??0',context);
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('function cumulativeAverage('),source.indexOf('\nlet state=',source.indexOf('function dailyDynamics('))) + '\n' + functionSource('holidayInfo','home') + '\n' + functionSource('home','grades') + '\n' + functionSource('homework','syncStatus'), context);
   return context;
 }
-test('home: unweighted subject means drive KPI, delta, and line chart', () => {
+test('home: equally weighted subject averages drive KPI, delta, and line chart', () => {
   const c = setup();
   c.kids[0].subjects = [
     {name:'A', grades:[{value:5,date:'2026-11-18'},{value:5,date:'2026-11-18'},{value:5,date:'2026-11-19'}]},
@@ -298,3 +298,11 @@ test('empty goal filter offers an immediate reset',()=>{
  const html=vm.runInContext('grades()',c);
  assert.match(html,/goal-empty/);assert.match(html,/data-action="clear-grade-filters"/);assert.match(html,/Снять фильтр/);
 });
+
+ test('School 359: weights, exact thresholds, forecasts and goal fives',()=>{
+ const a=require('../analytics.js'),g=(value,type='Работа на уроке')=>({value,type}),marks=[g(5),g(5),g(5),g(5),g(3,'Контрольная работа')];
+ assert.equal(a.weightedAverage(marks).toFixed(2),'4.45');assert.equal(a.forecastGrade(marks),4);assert.equal(a.goalFives(marks),2);
+ assert.equal(a.gradeWeightUnits(g(5,'Проверочная работа')),13);assert.equal(a.gradeWeightUnits(g(5,'Самостоятельная работа')),12);assert.equal(a.gradeWeightUnits(g(5,'Контурная карта')),10);assert.equal(a.gradeWeightUnits({...g(5,'Работа на уроке'),test:true}),10);
+ assert.equal(a.forecastGrade([g(5),g(5)]),null);assert.equal(a.forecastGrade([g(5),g(5),g(4),g(5),g(4)]),5);assert.equal(a.forecastGrade([g(4),g(4),g(3),g(4),g(3)]),4);
+ const c=setup();c.kids[0].subjects=[{name:'Математика',grades:marks.map(x=>({...x,date:'2026-11-19'}))}];assert.equal(vm.runInContext('weightedAverage(kids[0].subjects[0].grades).toFixed(2)',c),'4.45');assert.equal(vm.runInContext('forecastGrade(kids[0].subjects[0].grades)',c),4);assert.match(vm.runInContext('home()',c),/Средний балл<\/span>.*?4,45/s);
+ });
