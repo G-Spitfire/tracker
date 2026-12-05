@@ -62,7 +62,7 @@ const assert = require('node:assert/strict');
   assert.equal(gradeDots.existingMarked,false,'Old grade remains unmarked');
   await page.locator('[data-action="tab"][data-value="grades"]').click();
   await page.getByText('Математика',{exact:true}).first().waitFor();
-  assert.equal(await page.locator('.mark.new').count(),1,'Only newly discovered backdated grade has new sticker');
+  assert.equal(await page.locator('.mark.new').count(),0,'New grades are tracked in bell only, without grade stickers');
   await page.locator('[data-action="tab"][data-value="homework"]').click();
   await page.locator('[data-action="hw"][data-value="all"]').click();
   await page.getByText('Упражнение 5').waitFor();
