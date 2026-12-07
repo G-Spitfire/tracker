@@ -19,3 +19,10 @@ Status: static pilot audit and manual scenario mapping only. Independent agent b
 - ritm/assets/design.css and ritm/compat/ritm-design.css: duplicate-sized files; parity and active usage require verification before changes.
 - ritm/tests/browser.cjs: existing Chromium/WebKit scenarios including simulated viewport shrink; physical iOS keyboard not covered.
 - No application files changed for this candidate.
+
+## 2026-12-07 — manual review evidence
+- Read back all three candidate files from the branch. All nine acceptance scenarios have corresponding instructions; this is coverage review, not a behavioral test.
+- Compared Git blob SHA values in main: `ritm/assets/design.css` equals `ritm/compat/ritm-design.css`; `ritm/assets/icons.js` equals `ritm/compat/ritm-icons.js`. No divergence observed in these pairs. Canonical-source ownership still needs to be established before changing them.
+- Read `ritm/app.js`: visualViewport resize/scroll listeners, modal viewport synchronization, numeric inputmode, and custom select aria-expanded/aria-controls are present. This is static evidence, not proof of correct actual-device behavior.
+- Candidate branch comparison before this evidence update showed three documentation-only additions and no changes to application files.
+- Independent no-skill/with-skill agent trials remain blocked: no independent agent execution facility is available in this session. Keep candidate status; do not claim independent validation.
