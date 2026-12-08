@@ -1,3 +1,7 @@
+# Исторический план — завершённая ревизия 1.33.90
+
+Не является действующим заданием. Текущие правила: README и UI_STANDARD.
+
 # School revision — agreed plan
 
 ## Scope and acceptance
