@@ -3,3 +3,15 @@ firestore-debug.log
 ui-debug.log
 **/__pycache__/
 /_site/
+
+# Local secrets and private diary inputs (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+school-diary-data.json
+encryption.salt
+last-published.sha256
