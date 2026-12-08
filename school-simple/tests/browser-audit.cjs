@@ -10,7 +10,8 @@ fs.mkdirSync(OUT, { recursive: true });
 const results = [];
 const sizes = [
   {name:'iphone-se', width:375, height:667},
-  {name:'iphone-regular', width:393, height:852},
+  {name:'iphone-16e', width:390, height:844},
+  {name:'iphone-14-15-pro', width:393, height:852},
   {name:'iphone-large', width:402, height:874},
   {name:'small-320', width:320, height:568},
   {name:'desktop', width:1280, height:900},
@@ -119,6 +120,39 @@ async function run() {
       await page.screenshot({path:path.join(OUT,view+'-'+theme+'-rich-risk.png')});
     }
     await page.evaluate(()=>{kids[state.child]=window.__previewOriginal;delete window.__previewOriginal;saveSetting('school-premium-preview','off');state.motion=true;state.theme='light';state.palette='classic';state.tab='home';render()});
+    // Period comparison uses only synthetic grades; test entry, filters, missing data and geometry.
+    await page.evaluate(()=>{
+      window.__dynOriginal=kids[state.child];
+      const ranges=dynamicsRanges('quarter',0);
+      kids[state.child]={...window.__dynOriginal,subjects:[
+        {name:'Математика',grades:[{date:ranges.a.start,value:5,type:'Контрольная работа'},...(ranges.b?[{date:ranges.b.start,value:3,type:'Урок'}]:[])]},
+        {name:'Русский язык',grades:[{date:ranges.a.start,value:3,type:'Урок'},...(ranges.b?[{date:ranges.b.start,value:5,type:'Урок'}]:[])]}
+      ]};state.tab='grades';state.gradesView='grades';render();
+    });
+    await page.locator('#header-dynamics').click();
+    record(view,'dynamics entry',await page.locator('#title').textContent()==='Динамика');
+    for(const period of ['week','month','quarter']){
+      await page.locator('[data-action="dyn-period"][data-value="'+period+'"]').click();
+      const bounds=await page.evaluate(()=>{const r=dynamicsRanges(state.dynPeriod,0);return r.a.start<=r.a.end&&(!r.b||r.b.end<r.a.start)});
+      record(view,'dynamics ranges '+period,bounds);
+    }
+    const hasPrevious=await page.evaluate(()=>!!dynamicsRanges('quarter',0).b);
+    if(hasPrevious){
+      await page.locator('[data-action="dyn-filter"][data-value="up"]').click();
+      record(view,'dynamics growth filter',await page.locator('#main details').count()===1&&await page.locator('#main details').first().textContent().then(t=>t.includes('Математика')));
+      await page.locator('[data-action="dyn-filter"][data-value="down"]').click();
+      record(view,'dynamics decline filter',await page.locator('#main details').count()===1&&await page.locator('#main details').first().textContent().then(t=>t.includes('Русский язык')));
+      await page.locator('[data-action="dyn-filter"][data-value="all"]').click();
+    }
+    for(const theme of ['light','dark','lavender']){
+      await page.evaluate(theme=>{state.palette=theme==='lavender'?'lavender':'classic';state.theme=theme==='lavender'?'dark':theme;render()},theme);
+      const geo=await geometry(page);
+      record(view,'dynamics geometry '+theme,!geo.overflow&&geo.offenders.length===0,geo);
+      await page.screenshot({path:path.join(OUT,view+'-'+theme+'-dynamics.png')});
+    }
+    await page.locator('[data-action="dyn-back"]').click();
+    record(view,'dynamics back',await page.locator('#title').textContent()==='Оценки');
+    await page.evaluate(()=>{kids[state.child]=window.__dynOriginal;delete window.__dynOriginal;state.tab='home';state.theme='light';state.palette='classic';render()});
     const initialCalls=await page.evaluate(()=>window.__syncCalls);
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     record(view,'resume within five minutes skips fetch',await page.evaluate(()=>window.__syncCalls)===initialCalls);
