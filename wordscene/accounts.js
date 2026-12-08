@@ -76,7 +76,31 @@ function create({storage,empty,valid,keyFor}){
   return {profile:clone(info.backup),archive};
  }
  function exportData(uid){const k=keys(uid);return JSON.stringify({format:'wordscene17-local-backup',uid,exportedAt:new Date().toISOString(),main:storage.getItem(k.main),backup:storage.getItem(k.backup),active:storage.getItem(k.active)},null,2)}
- return {keys,inspect,load,save,saveCheckpoint,recover,exportData};
+ // Portable backup includes committed progress only. A single main-key write is
+ // the commit point; existing progress is retained as the local fallback.
+ function exportPortable(uid){
+  const info=inspect(uid),p=info.profile||info.backup;
+  if(!p)throw Error('No valid progress to export');
+  return JSON.stringify({format:'wordscene17-portable-progress',version:1,exportedAt:new Date().toISOString(),profile:p},null,2);
+ }
+ function validatePortable(raw){
+  if(typeof raw!=='string'||raw.length>5000000)throw Error('Invalid backup size');
+  const data=JSON.parse(raw);
+  if(!data||data.format!=='wordscene17-portable-progress'||data.version!==1||!valid(data.profile))throw Error('Invalid backup');
+  return clone(data.profile);
+ }
+ function importPortable(uid,raw,expectedRaw,expectedActive){
+  const p=validatePortable(raw),k=keys(uid);
+  const current=storage.getItem(k.main),active=storage.getItem(k.active);
+  if(current!==expectedRaw||active!==expectedActive)throw Error('Storage changed in another tab');
+  if(active!==null)throw Error('Finish or cancel the current session first');
+  const info=inspect(uid);
+  if(info.status==='ok')storage.setItem(k.backup,current);
+  else if(info.status!=='new')throw Error('Recover local progress before importing');
+  storage.setItem(k.main,JSON.stringify(p));
+  return p;
+ }
+ return {keys,inspect,load,save,saveCheckpoint,recover,exportData,exportPortable,validatePortable,importPortable};
 }
 const api={create,validProfile};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.WS17Accounts=api;
