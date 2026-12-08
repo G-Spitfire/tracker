@@ -126,3 +126,8 @@ test('historical child data survive profile revisions without any profile editor
  a.save('child-1',updated);
  assert.deepEqual(a.load('child-1').profile.child,{name:'Example',age:11});
 });
+
+test('portable backup round trip and rejection leave prior progress intact',()=>{
+ const s=memory(),a=A.create({storage:s,empty:E.empty,valid:A.validProfile}),p=E.empty();p.words.apple={origin:'known'};a.save('source',p);const raw=a.exportPortable('source');const k=a.keys('target');a.importPortable('target',raw,null,null);assert.deepEqual(a.load('target').profile,p);const prior=s.getItem(k.main);assert.throws(()=>a.importPortable('target','{}',prior,null));assert.equal(s.getItem(k.main),prior);assert.throws(()=>a.importPortable('target',raw,null,null));s.setItem(k.active,'{}');assert.throws(()=>a.importPortable('target',raw,prior,'{}'));assert.equal(s.getItem(k.main),prior);
+});
+test('portable import keeps previous committed profile as fallback',()=>{const s=memory(),a=A.create({storage:s,empty:E.empty,valid:A.validProfile}),p=E.empty(),q=E.empty();q.words.apple={origin:'known'};a.save('target',p);a.save('source',q);const k=a.keys('target'),prior=s.getItem(k.main);a.importPortable('target',a.exportPortable('source'),prior,null);assert.equal(s.getItem(k.backup),prior);assert.deepEqual(a.load('target').profile,q);});
