@@ -20,6 +20,19 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
    await page.goto('http://127.0.0.1:8765/school-simple/index.html');
    await page.locator('[data-action="tab"][data-value="grades"]').click();
    await page.waitForTimeout(100);
+   // Dynamics: real parent navigation, two periods, all currently selectable themes.
+   await page.evaluate(()=>{const a=dynamicsRange('quarter',-1),b=dynamicsRange('quarter',0);kids[state.child].subjects=Array.from({length:4},(_,i)=>({name:'Динамика '+i,grades:[...Array.from({length:3},()=>({value:4,date:a.start})),...Array.from({length:3},()=>({value:i===0?2:5,date:b.start}))]}));state.gradesView='grades';render()});
+   await page.locator('#header-dynamics').click();
+   check(width+' dynamics periods',await page.locator('[data-action="dyn-period"]').count()===2);
+   for(const [palette,theme] of [['classic','light'],['classic','dark'],['lavender','dark']]){
+    await page.evaluate(({palette,theme})=>{state.palette=palette;state.theme=theme;render()},{palette,theme});
+    check(width+' dynamics '+palette+'/'+theme,await page.evaluate(()=>document.querySelectorAll('.dyn-bar').length===2&&document.documentElement.scrollWidth<=innerWidth+1&&getComputedStyle(document.querySelector('.dyn-method summary')).flexDirection==='column'));
+   }
+   await page.locator('[data-action="dyn-period"][data-value="week"]').click();
+   check(width+' dynamics week',await page.locator('[data-action="dyn-period"][data-value="week"].active').count()===1);
+   await page.evaluate(()=>{parentAccess=false;render()});
+   check(width+' child cannot open dynamics',await page.locator('.dyn-screen,#header-dynamics').count()===0);
+   await page.evaluate(()=>{parentAccess=true;state.palette='classic';state.theme='light';state.gradesView='grades';kids[state.child].subjects=Array.from({length:35},(_,i)=>({name:'Предмет '+i,grades:[{value:4,date:'2026-11-19',type:'Урок'}]}));render()});
    await page.evaluate(()=>{window.__navBefore=document.querySelector('#nav').firstElementChild;window.scrollTo(0,document.documentElement.scrollHeight)});
    const before=await page.evaluate(()=>window.scrollY);
    await page.evaluate(()=>render({preserveScroll:true}));
