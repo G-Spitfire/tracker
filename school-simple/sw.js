@@ -1,11 +1,11 @@
-const CACHE_NAME = "school-shell-v1.34.03-pin-keypad";
+const CACHE_NAME = "school-shell-v1.34.04-pin-keypad";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=1.34.03",
-  "./themes.css?v=1.34.03",
-  "./analytics.js?v=1.34.03",
-  "./tetris.js?v=1.34.03",
+  "./styles.css?v=1.34.04",
+  "./themes.css?v=1.34.04",
+  "./analytics.js?v=1.34.04",
+  "./tetris.js?v=1.34.04",
   "./manifest.webmanifest",
   "./version.json",
   "./icon.svg",
