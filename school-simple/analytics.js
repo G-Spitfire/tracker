@@ -29,7 +29,23 @@
   for(const g of grades){if(![2,3,4,5].includes(g.value))continue;const type=String(g.type||'');const w=/контрольн/i.test(type)?3:/самостоятельн|проверочн|тест|диктант/i.test(type)||g.test?2:1;total+=w*(g.value===2?2:1);if(g.value>=4)good+=w;}
   return total?Math.round(100*good/total):null;
  }
- const api=Object.freeze({overallAverage,cumulativeAverage,achievementCharge,gradeWeightUnits,gradeTotals,weightedAverage,forecastGrade,goalFives});
+ function dynamicsSummary(subjects,a,b){
+ const marks=(s,r)=>s.grades.filter(g=>g.date>=r.start&&g.date<=r.end&&Number.isInteger(g.value)&&g.value>=1&&g.value<=5);
+ const rows=subjects.map(s=>{const x=marks(s,a),y=marks(s,b);return {name:s.name,x,y,old:x.length?weightedAverage(x):null,now:y.length?weightedAverage(y):null}}).map(s=>({...s,delta:s.old===null||s.now===null?null:Math.round((Number(s.now.toFixed(2))-Number(s.old.toFixed(2)))*100)/100}));
+ const all=r=>rows.filter(s=>s.old!==null&&s.now!==null).flatMap(s=>s[r]),old=all('x'),now=all('y');
+ const mean=k=>{const v=rows.filter(s=>s.old!==null&&s.now!==null).map(s=>s[k]);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+ const m=mean('old'),n=mean('now');
+ const share=(arr,v)=>arr.length?100*arr.filter(g=>g.value===v||(v===2&&g.value===1)).length/arr.length:null;
+ const common=rows.filter(s=>s.old!==null&&s.now!==null),bad=common.filter(s=>s.now<3&&s.old>=3).length,better=common.filter(s=>s.old<3&&s.now>=3).length;
+ const change=m===null||n===null?0:n-m,twos=(share(now,2)??0)-(share(old,2)??0);
+ const positive=change>=.1||twos<=-5||better>0,negative=change<=-.1||twos>=5||bad>0;
+ const mixed=(positive&&negative)||(change>0&&negative)||(change<0&&positive);
+ const status=old.length<10||now.length<10||common.length<3?'Недостаточно данных':mixed?'Неоднозначная динамика':negative?'Отрицательная динамика':positive?'Положительная динамика':'Стабильная динамика';
+ const reasons=[change>0?'Средний балл вырос':change<0?'Средний балл снизился':'',twos>=5?'доля двоек увеличилась':twos<=-5?'доля двоек снизилась':'',bad?'новых проблемных предметов: '+bad:''].filter(Boolean).join(' · ');
+
+ return {rows,old,now,m,n,common,bad,better,change,twos,positive,negative,mixed,status,reasons};
+ }
+ const api=Object.freeze({dynamicsSummary,overallAverage,cumulativeAverage,achievementCharge,gradeWeightUnits,gradeTotals,weightedAverage,forecastGrade,goalFives});
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  root.SchoolAnalytics=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
