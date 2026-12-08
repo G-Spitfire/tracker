@@ -574,7 +574,7 @@ function progress(){
   (lessons.length?chart:'<div class="ws-progress-empty"><strong>Пока нет данных</strong><p>После первого завершённого занятия здесь появится график изучения слов.</p></div>')+
   '<p class="ws-progress-note">Накопленное количество слов, изученных в WordScene. Ранее знакомые слова не учитываются.</p></section>'+
   '<section class="panel ws-progress-panel"><h2>Как хорошо я помню слова</h2><div class="progress-switch">'+qualityButtons+'</div>'+quality+explanation+'</section>'+
-  btn('На главную','home','ws-progress-home')+'</main>');
+  '<section class="panel ws-progress-panel"><h2>Резервная копия</h2><p>Сохрани завершённый прогресс в файл для переноса на другое устройство.</p>'+btn('Скачать копию','exportPortable','secondary')+btn('Восстановить из файла','importPortable','secondary',!!session||pickStartedAt!==null||storageFailure)+'</section>'+btn('На главную','home','ws-progress-home')+'</main>');
 }
 const dictionaryStatuses={
  new:{label:'Не изучено',filter:'new'},
@@ -638,6 +638,27 @@ function recoverScreen(){
  try{backup=accounts.inspect('local').backup}catch{}
  shell('Восстановление прогресса','<section class="panel"><p>Основное сохранение повреждено или недоступно.</p><p class="reason">'+(backup?'Найдена резервная копия: '+Object.keys(backup.words).length+' слов, '+backup.sessions.length+' занятий.':'Корректная резервная копия не найдена. Исходные данные остаются нетронутыми.')+'</p>'+(backup?btn('Восстановить резервную копию','restoreBackup','primary'):'')+btn('Вернуться','home','quiet')+'</section>');
 }
+function exportPortable(){
+ try{
+  const raw=accounts.exportPortable('local'),url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='wordscene-progress-'+E.day()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(err){notice('Не удалось создать копию: '+err.message)}
+}
+function importPortable(){
+ if(session||pickStartedAt!==null||storageFailure)return notice('Сначала завершите занятие или восстановите локальные данные.');
+ const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+ const expectedRaw=savedProfileRaw,expectedActive=savedActiveRaw;
+ input.addEventListener('change',async()=>{
+  const file=input.files?.[0];if(!file)return;
+  try{
+   if(file.size>5000000)throw Error('Файл слишком большой');
+   const raw=await file.text(),p=accounts.validatePortable(raw);
+   if(session||pickStartedAt!==null||storageFailure)throw Error('Сначала завершите занятие');
+   if(!confirm('Заменить текущий прогресс? В копии: '+Object.keys(p.words).length+' слов, '+p.sessions.length+' занятий. Сначала сохраните текущую копию отдельно.'))return;
+   accounts.importPortable('local',raw,expectedRaw,expectedActive);window.location.reload();
+  }catch(err){notice('Не удалось восстановить: '+err.message)}
+ });input.click();
+}
 function restoreBackup(){
  if(!storageFailure||session)return notice('Восстановление недоступно');
  try{accounts.recover('local');window.location.reload()}
@@ -673,7 +694,7 @@ function confirmExit(practice=false){
 function confirmCancel(){confirmExit(false)}
 function render(){if(session){if(session.stage==='complete'&&view!=='home')return completed();if(view==='learn')return learn();if(view==='recall')return recall()}if(view==='select')return selectionScreen();if(view==='manual'||view==='fill')return manualView(view==='fill');if(view==='sources')return home(true);if(view==='progress')return progress();if(view==='dictionary')return dictionaryView();return home()}
 function dispatch(act,el){
- if(storageFailure&&!['home','dictionary','progress','recover','restoreBackup'].includes(act)&&!act.startsWith('word:')&&!act.startsWith('say:'))return notice('Сохранение заблокировано. Никакие данные не перезаписываются.');
+ if(storageFailure&&!['home','dictionary','progress','recover','restoreBackup','exportPortable'].includes(act)&&!act.startsWith('word:')&&!act.startsWith('say:'))return notice('Сохранение заблокировано. Никакие данные не перезаписываются.');
  if(act.startsWith('say:'))return speak(act.slice(4));
  if(act.startsWith('dictionaryFilter:')){dictionaryFilter=act.slice(17);return dictionaryView();}
  if(act.startsWith('removeManual:')){manual.delete(act.slice(13));if(!manual.size)manualSummaryOpen=false;return manualView(view==='fill')}
@@ -687,7 +708,7 @@ function dispatch(act,el){
  if(act.startsWith('qualityRange:')){qualityRange=act.slice(13);return progress()}
  if(act.startsWith('word:'))return wordDetail(act.slice(5));
  switch(act){
- case 'home':return home();case 'closeSources':return home();case 'restoreBackup':return restoreBackup();case 'recover':return recoverScreen();case 'sources':return sources();case 'manual':if(warnLocked()||E.due(profile).length)return home();pickStartedAt=Date.now();manual.clear();manualThemes.clear();manualThemes.add('food');manualMode='topics';manualShowAll=false;manualSummaryOpen=false;query='';manualSearchBaseHeight=0;return manualView();
+ case 'exportPortable':return exportPortable();case 'importPortable':return importPortable();case 'home':return home();case 'closeSources':return home();case 'restoreBackup':return restoreBackup();case 'recover':return recoverScreen();case 'sources':return sources();case 'manual':if(warnLocked()||E.due(profile).length)return home();pickStartedAt=Date.now();manual.clear();manualThemes.clear();manualThemes.add('food');manualMode='topics';manualShowAll=false;manualSummaryOpen=false;query='';manualSearchBaseHeight=0;return manualView();
  case 'auto':return makeSelection();
  case 'review':return review();case 'practice':return review('practice');case 'stopPractice':return confirmExit(true);case 'progress':return progress();case 'dictionaryOpen':query='';dictionaryFilter='all';return dictionaryView();case 'dictionary':return dictionaryView();
  case 'known':return selectionGrade(true);case 'unknown':return selectionGrade(false);case 'stopSelection':return stopSelection();
