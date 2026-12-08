@@ -3,12 +3,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths:
-      - '.github/scripts/build-pages.py'
-      - '.github/workflows/pages-static.yml'
-      - 'ritm/**'
-      - 'ritm-*'
-      - 'ritm.webmanifest'
   workflow_dispatch:
 
 permissions:
@@ -23,6 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Assemble existing public paths
         run: python3 .github/scripts/build-pages.py _site
       - name: Check all five application packages
@@ -31,6 +28,7 @@ jobs:
           node ritm/tests/smoke.cjs
           node --test moya-kapa/tests/*.test.mjs school-simple/tests/analytics.test.cjs school-simple/tests/regression.test.cjs school-simple/tests/tetris.test.cjs wordscene/tests/*.test.cjs календарь/tests/offline-cache.test.cjs
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: _site
   deploy:
