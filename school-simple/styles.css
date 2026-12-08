@@ -579,3 +579,50 @@ html[data-premium=on] .subject .marks .goal-mark::before,.subject .marks .goal-m
 .goal-empty{padding:24px 12px;color:var(--fg);line-height:1.5;text-align:center}
 
 .grades-column-header>span:last-child{padding-right:21px}
+
+/* Period dynamics */
+.dyn-screen{display:flex;flex-direction:column;gap:10px}
+.dyn-screen .homework-day{margin:0}
+.dyn-screen .homework-day-body{padding:10px 12px}
+.dyn-screen .homework-day-body p{margin:5px 0}
+.dyn-screen details summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dyn-screen details summary::-webkit-details-marker{display:none}
+.dyn-screen .grades-footnote{margin:0}
+.dyn-entry{background:rgba(128,128,128,.15);border-radius:12px}
+.dyn-back{flex-shrink:0}
+.dyn-date{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;gap:6px}
+.dyn-date button{min-height:44px;background:transparent;color:inherit;border:0;font-size:25px}
+.dyn-date button:disabled{opacity:.3}
+.dyn-grid{display:grid!important;grid-template-columns:minmax(0,1fr) 40px 40px 49px 12px;gap:5px!important;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}
+.dyn-grid span:not(:first-child){text-align:right}
+.dyn-labels{opacity:.65;padding:10px 0}
+.dyn-subject{padding:9px 0;border-bottom:1px solid rgba(128,128,128,.18)}
+.dyn-group>summary{padding:12px 0;font-weight:600}
+.dyn-verdict{border-top:1px solid rgba(128,128,128,.2);padding-top:10px;margin-top:8px}
+.dyn-screen svg[role=img]{height:auto;width:100%}
+ .head>.dyn-entry{background:rgba(128,128,128,.18)!important;border-radius:10px;margin-left:auto}
+.head>.dyn-entry~.icon{margin-left:0}
+.dyn-distribution{border-top:1px solid rgba(128,128,128,.2);padding-top:10px;margin-top:8px}
+.dyn-bar-label{display:flex;justify-content:space-between;font-size:12px;opacity:.75;margin:9px 0 5px}
+.dyn-bar{display:flex;height:38px;overflow:hidden;border-radius:8px}
+.dyn-bar>span{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#151515;min-width:0;overflow:hidden;font-size:12px;line-height:1.15}
+.dyn-bar small{font-size:10px}
+.dyn-group>summary{display:grid!important;grid-template-columns:minmax(0,1fr) 24px 14px;gap:8px;align-items:center}
+.dyn-group>summary>span:nth-child(2){text-align:right}
+.dyn-subject>summary::after,.dyn-group>summary::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);justify-self:center}
+.dyn-subject[open]>summary::after,.dyn-group[open]>summary::after{transform:rotate(225deg)}
+.dyn-subject>summary,.dyn-group>summary{list-style:none}
+.dyn-subject>summary::-webkit-details-marker,.dyn-group>summary::-webkit-details-marker{display:none}
+.dyn-method summary{list-style:none;cursor:pointer}
+.dyn-method summary::-webkit-details-marker{display:none}
+.dyn-method p{font-size:12px;margin:4px 0}
+.head:has(>.dyn-entry) .head-title{flex:1}
+.head>.dyn-entry::before{background:var(--soft)}
+.dyn-screen .dyn-method summary::after{content:none}
+.dyn-screen .dyn-method>summary{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px}
+.dyn-method{min-width:0}
+.dyn-method>summary>strong,.dyn-method>summary>p{width:100%;text-align:center}
+.dyn-screen .dyn-group>.dyn-subject:last-child{border-bottom:0}
+.dyn-screen .dyn-group{border-top:1px solid rgba(128,128,128,.18)}
+.dyn-screen .dyn-group>summary::after,.dyn-screen .dyn-subject>summary::after{content:'';font-size:0;line-height:0;display:block;border-top:0;border-left:0}
+.dyn-bar>span small{font-size:10px;white-space:nowrap}
