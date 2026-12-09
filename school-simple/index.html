@@ -149,7 +149,7 @@ let parentAccess=readSetting(parentKey,'')==='1';
 function selectAccessChild(i){state.child=Number(i);saveSetting('school-active-child',String(state.child));state.theme=childTheme(state.child);state.palette=childPalette(state.child);state.chartLines=childChartLines(state.child);state.gradeWeek=null}
 if(!parentAccess&&authorizedChild!=='')selectAccessChild(authorizedChild);
 const hasProfileAccess=()=>parentAccess||authorizedChild!=='';
-const pinHashes={'0':'bb7e211e5639f42c8ba23f8e2fb46c256da3dbe96eca889ef0a500dcd1da83b8','1':'132612b79d17e8dda31e493d8aed26376194a790091d0f6aec5835a23d835406',parent:'5c4abc615c578bba81fdcc54944923e06d1768eaa9905bf5c9e52bee3ce79cb5'};
+const pinHashes={'0':'bb7e211e5639f42c8ba23f8e2fb46c256da3dbe96eca889ef0a500dcd1da83b8','1':'66785b940dde0c18cbaa3b3deef8a773a82c302f9c6a4da0286b8b126fae08f0',parent:'5c4abc615c578bba81fdcc54944923e06d1768eaa9905bf5c9e52bee3ce79cb5'};
 function accessScreen(){return '<section class="profile-settings access-screen"><h2>Выберите профиль</h2><p>Для входа введите PIN-код.</p><div class="child-cards">'+kids.map((k,i)=>'<button class="child-card" data-action="child" data-value="'+i+'">'+avatar(k)+'<strong class="child-name">'+escapeHTML(k.name)+'</strong></button>').join('')+'</div><button class="settings-row parent-entry" data-action="parent-access">'+avatarIcon('parent')+'<span>Родители</span>'+ico('right')+'</button></section>'}
 function requestProfilePin(role){
  if(!Object.hasOwn(pinHashes,role))return;
