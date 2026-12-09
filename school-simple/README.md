@@ -1,6 +1,6 @@
 # Школа
 
-**Версия:** 1.34.05 Premium.<br>
+**Версия:** 1.34.06 Premium.<br>
 **Приложение:** https://g-spitfire.github.io/tracker/school-simple/  
 **Рабочая ветка публикации:** `main`.
 
