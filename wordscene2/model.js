@@ -1,0 +1,65 @@
+'use strict'
+const Model=(()=>{
+const day=(d=new Date)=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000
+function catalog(base,extra){
+ const topics=Object.fromEntries(base.topics.map(t=>[t.id,t.name]))
+ const words=base.words.map(w=>{
+  const unit=w.curriculum?.E||'',g=Number(unit[0])||2
+  const m=unit.match(/Module (\d+)/i),u=unit.match(/Unit[e]? (\d+)/i)
+  const mod=m?.[1]||(g===3&&u?Math.ceil(+u[1]/2):'')
+  return {...w,grade:g,theme:topics[w.topics[0]]||'Разное',book:unit?'Spotlight '+g+(mod?' · Модуль '+mod:' · '+unit.slice(3).replace(/, с\..*/,'').replace(/\.$/,'')):'',original:true}
+ })
+ const keys=new Set(words.map(w=>w.en))
+ for(const line of extra.trim().split(/\r?\n/)){
+  const [header,...pairs]=line.split('|')
+  for(const entry of pairs){
+   const parts=entry.match(/^(.+?) ([а-яё0-9].*)$/i)
+   if(!parts)throw Error(entry)
+   const [,en,ru]=parts
+   if(keys.has(en))continue
+   keys.add(en)
+   words.push({en,ru,grade:+header[0],theme:header.slice(2),book:''})
+  }
+ }
+ return words
+}
+function mix(a){a=a.slice();for(let j=a.length-1;j>0;j--){let k=Math.floor(Math.random()*(j+1));[a[j],a[k]]=[a[k],a[j]]}return a}
+function batch(s){
+ let group=s.left.splice(0,5)
+ s.queue.push(...group.map(id=>({id,d:2})),...mix(group).map(id=>({id,d:0})),...mix(group).map(id=>({id,d:1})))
+}
+function begin(ids,review=false){
+ const s={ids,left:[...ids],queue:[],hits:{},tries:{},review,events:[]}
+ if(review){s.queue=mix(ids).map(id=>({id,d:0})).concat(mix(ids).map(id=>({id,d:1})))}
+ else batch(s)
+ return s
+}
+function act(s,ok,ms,hint=false,now=day()){
+ const {id,d}=s.queue.shift(),k=id+':'+d
+ const pass=ok&&!hint
+ s.events.push({id,d,ms,ok:pass,hint,day:now})
+ if(d!==2){
+  s.tries[k]=(s.tries[k]||0)+1
+  s.hits[k]=pass?(s.hits[k]||0)+1:0
+  if(s.tries[k]<4&&s.hits[k]<(s.review||d===1?1:2)){
+   s.queue.splice(pass?9:3,0,{id,d})
+  }
+ }
+ if(!s.review&&s.left.length&&s.queue.length<=5&&!s.queue.some(x=>x.d===2))batch(s)
+}
+function finish(db,s,t=day()){
+ for(const id of s.ids){
+  let r=db.cards[id]||{start:t,step:0}
+  const pair=[0,1].map(d=>s.events.find(x=>x.id===id&&x.d===d))
+  const pass=pair.every(x=>x?.ok)
+  const scheduled=t>=r.due
+  if(s.review&&(scheduled||!pass))r.step=pass?Math.min(5,r.step+1):0
+  r.pass=pass;if(scheduled||!pass||!r.due)r.due=t+[1,2,4,7,16,30][r.step]
+  db.cards[id]=r
+ }
+ db.log.push({day:t,review:s.review,events:s.events})
+ db.session=null
+}
+return {catalog,day,begin,act,finish,mix}
+})()
+if(typeof module!=='undefined')module.exports=Model
