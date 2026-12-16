@@ -12,7 +12,7 @@ RITM_ENTRY_FILES = frozenset({
     'ritm-design.css', 'ritm-icons.js', 'ritm-icon.svg', 'ritm-icon-180.png',
     'ritm-icon-192.png', 'ritm-icon-512.png', 'ritm-icon-maskable-512.png',
 })
-APP_DIRS = {'moya-kapa', 'ritm', 'school-simple', 'school-sync', 'wordscene', 'календарь'}
+APP_DIRS = {'moya-kapa', 'ritm', 'school-simple', 'school-sync', 'wordscene', 'wordscene2', 'календарь'}
 
 
 def build(output: Path) -> None:
@@ -34,7 +34,7 @@ def build(output: Path) -> None:
         if not (ROOT / src).is_file() or (ROOT / src).is_symlink():
             raise SystemExit(f'Not a regular source file: {src}')
         mapping[dest] = src
-    required = RITM_ENTRY_FILES | {'index.html', 'ritm/app.js', 'ritm/styles.css', 'moya-kapa/index.html', 'school-simple/index.html', 'wordscene/index.html', 'календарь/index.html'}
+    required = RITM_ENTRY_FILES | {'index.html', 'ritm/app.js', 'ritm/styles.css', 'moya-kapa/index.html', 'school-simple/index.html', 'wordscene/index.html', 'wordscene2/index.html', 'календарь/index.html'}
     missing = required - {p.as_posix() for p in mapping}
     if missing:
         raise SystemExit(f'Missing published paths: {sorted(missing)}')
