@@ -15,7 +15,7 @@ for(const n of [1,5,10,15,25,50,75,100]){
    assert(s.events.length<=9*n)
   }
   assert.equal(learned.size,n)
-  if(mode==='success')assert.equal(s.events.length,n*4)
+  if(mode==='success')assert.equal(s.events.length,n*3)
   if(mode==='failure')assert.equal(s.events.length,n*9)
   const db={cards:{},log:[]}
   M.finish(db,s,100)
@@ -45,7 +45,9 @@ assert(run('db.session.ids.length===10'))
 click('next');click('pause');click('resume')
 while(run('db.session')){
  if(run('db.session.queue[0].d===2'))click('next')
- else{click('reveal');click('yes')}
+ else if(run('db.session.queue[0].options&&!db.session.queue[0].assisted')){
+  click('answer:'+run('db.session.queue[0].id'));click('correctNext')
+ }else{click('reveal');click('yes')}
 }
 assert(run('valid(JSON.parse(localStorage.getItem(key)))'))
 click('stats');assert(nodes['#root'].innerHTML.includes('100%'))
@@ -70,7 +72,9 @@ assert(nodes['#reveal'].innerHTML.includes('svg'))
 click('reveal');click('no')
 while(run('db.session')){
  if(run('db.session.queue[0].d===2'))click('next')
- else{click('reveal');click('yes')}
+ else if(run('db.session.queue[0].options&&!db.session.queue[0].assisted')){
+  click('answer:'+run('db.session.queue[0].id'));click('correctNext')
+ }else{click('reveal');click('yes')}
 }
 assert(run('db.log[0].events.some(e=>e.hint&&!e.ok)'))
 click('spell')
@@ -98,3 +102,53 @@ other.auto=!other.auto;store['wordscene2.v1']=JSON.stringify(other)
 assert.equal(run('save()'),false)
 assert.equal(run('db.auto'),other.auto)
 console.log('OK: stale tab cannot replace newer progress')
+function nextGroup(okCount){
+ const s=M.begin(Array.from({length:25},(_,i)=>i))
+ while(s.round===1){
+  const q=s.queue[0]
+  M.act(s,q.d!==0||q.id<okCount||!!s.tries[q.id+':0'],400)
+ }
+ return s.group.length
+}
+assert.equal(nextGroup(0),3)
+assert.equal(nextGroup(4),5)
+assert.equal(nextGroup(5),7)
+for(const n of [10,50,100]){
+ run("db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()")
+ run('begin(Array.from({length:'+n+'},(_,i)=>i))')
+ let taps=0,last,consecutive=0
+ while(run('db.session')){
+  const q=run('db.session.queue[0]')
+  if(q.id===last)consecutive++
+  last=q.id
+  if(q.d===2){click('next');taps++}
+  else if(q.d===0){click('reveal');click('yes');taps+=2}
+  else{
+   assert.equal(new Set(q.options.map(i=>words[i].ru)).size,4)
+   assert(q.options.includes(q.id))
+   click('answer:'+q.id);taps++
+   run('advance(true)') // equivalent to the automatic feedback timer
+  }
+ }
+ assert.equal(taps,n*4)
+ assert.equal(consecutive,0)
+ assert.equal(run("db.log[0].events.filter(x=>x.mode==='choice').length"),n)
+ console.log(n+' words, no misses: '+taps+' presses, no immediate repeats')
+}
+run("db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()")
+click('quick:0')
+for(let i=0;i<5;i++)click('next')
+for(let i=0;i<5;i++){click('reveal');click('yes')}
+click('answer:-1');click('no')
+assert(run("db.session.events.at(-1).mode==='choice'&&!db.session.events.at(-1).ok"))
+while(run('db.session.round===1')){
+ const q=run('db.session.queue[0]')
+ if(q.options){click('answer:'+q.id);click('correctNext')}
+ else {click('reveal');click('yes')}
+}
+click('pause');click('partial')
+assert.equal(run('Object.keys(db.cards).length'),5)
+assert.equal(run('db.picked.length'),5)
+assert(run('db.log[0].events.every(x=>db.cards[x.id])'))
+assert(run('valid(db)'))
+console.log('OK: adaptive groups, retry, partial completion and remaining selection')

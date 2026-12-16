@@ -45,3 +45,58 @@ dialog .stage:not(.route svg){max-height:215px;margin:auto}
  dialog{padding:17px}.hero small{font-size:12px}
 }
 @media(max-height:700px){.lesson header{margin:0}.face.study{margin:5px auto;padding:10px}.lesson .stage{max-height:20dvh}.story{margin:6px auto}.example{padding-top:5px}.study h3{font-size:20px;margin:0}.study .stage{margin:5px auto}}
+/* 2.3 • learning rhythm */
+:root{--accent:#086350;--paper:#f5f7f4;--ink:#172f35;--muted:#51656a}
+.hero{box-shadow:0 6px 16px #163c4212}
+.path button.current{border:2px solid #16836c;box-shadow:0 3px 7px #115d511c}
+.trailCaption{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);gap:8px;margin-top:12px}
+.row[data-a=paste] i{background:#ffead3}.row[data-a=pickedListHome] i{background:#ffde88;color:#66400a}
+.row{border:1px solid var(--stroke);border-radius:19px}
+button{touch-action:manipulation}
+button:hover:not(:disabled){filter:brightness(.97)}
+.lesson{display:flex;flex-direction:column;min-height:min(850px,calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));max-width:530px}
+.lesson header{margin:0 0 14px}
+.lesson header small{text-align:right;font-size:13px;max-width:35%;font-variant-numeric:tabular-nums}
+.lesson progress{appearance:none;border:0;border-radius:10px;background:#d9e7e2;overflow:hidden;height:7px;flex-shrink:0}
+.lesson progress::-webkit-progress-bar{background:#d9e7e2}
+.lesson progress::-webkit-progress-value{background:var(--accent);border-radius:10px}
+.lesson progress::-moz-progress-bar{background:var(--accent)}
+.lesson .face{border-radius:26px;padding:22px 18px;box-shadow:0 6px 20px #17372b09;margin:20px 0 14px}
+.face>.sayline h2{font-size:clamp(32px,7vw,46px);letter-spacing:-1.3px;line-height:1.15;min-width:0}
+.face .sayline .audio{width:46px;height:46px;flex:none;background:#dff4e9;color:#095743}
+.lesson .study h3{font-size:22px;font-weight:600;line-height:1.15}
+.lesson .study .stage{margin:18px auto 10px;max-height:min(29dvh,255px)}
+.story{font-weight:500;max-width:400px;font-size:18px;line-height:1.4;text-wrap:pretty}
+.usage summary{font-size:15px;min-height:44px;font-weight:600}
+.usage{margin:10px 0 0}
+.usage .example{margin-top:5px}
+.lesson #controls{margin-top:auto;padding:10px 0 calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 14px #f5f7f4cc}
+#controls .primary,#controls .soft{min-height:56px;font-size:18px;border-radius:19px}
+#controls .soft{background:#fce8d9;color:#87391b}
+#controls .pair{margin-top:12px}
+.lesson .recall,.lesson .recognition{margin-top:clamp(24px,6dvh,58px);padding-top:32px}
+.lesson .recall .sayline,.lesson .recognition .sayline{margin:20px auto}
+.lesson .recall h2{font-size:clamp(34px,7vw,44px)}
+.memory,.solution{border-top:1px dashed #c9dcd4;margin:22px 0 0;padding-top:16px}
+.solution .sayline h3{font-size:30px;color:var(--accent);overflow-wrap:anywhere;min-width:0}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:26px}
+.option{padding:14px 8px;flex-direction:column;min-height:96px;font-size:17px;border-radius:17px;border:1px solid #b8cfc6;background:#f4faf6;overflow-wrap:anywhere;gap:6px}
+.option span{color:#527368;font-size:13px;font-weight:500}
+.correct{display:flex;justify-content:center;align-items:center;color:var(--accent);font-weight:700;gap:5px}
+.scoreline,.summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.summary{background:#123d49 url('hills.svg') right center/auto 100% no-repeat;border-radius:25px;padding:24px;color:white;align-items:flex-start;justify-content:center;flex-direction:column;min-height:144px;margin-bottom:16px;position:relative;isolation:isolate;overflow:hidden}
+.summary:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#103747 15%,#103747ec 35%,transparent 93%);z-index:-1}
+.summary img{position:absolute;height:80%;bottom:4%;right:5%;z-index:-1}
+.summary h2{font-size:28px;max-width:65%}
+.summary p{margin:0;color:white;max-width:65%}
+.scoreline{border-bottom:1px solid var(--stroke);padding:16px 0}
+.scoreline b{color:var(--accent);white-space:nowrap}
+@media(min-width:700px){.hero{background-size:cover}.lesson{padding-top:8px}.lesson .face{padding-inline:26px}.lesson header b{font-size:19px}}
+@media(max-width:375px),(max-height:700px){
+ .lesson .face{margin:10px 0;padding:12px}.lesson header{margin-bottom:8px}.lesson header b{font-size:14px}
+ .lesson header small{font-size:12px}.lesson .study .stage{max-height:23dvh;margin:8px auto}.story{font-size:16px;margin:6px auto}
+ .lesson #controls{padding-top:4px}.usage{margin:0}.usage summary{padding:10px 0}
+ .lesson .study h3{font-size:20px}.lesson .study .sayline h2{font-size:32px}
+ #controls .pair button{font-size:15px;gap:4px}.option{min-height:78px;font-size:15px}
+ .trailCaption{font-size:11px}.summary img{height:63%;right:2%}
+}
