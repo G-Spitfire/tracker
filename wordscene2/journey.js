@@ -2,7 +2,7 @@
 // Each row describes one stage composition. Coordinates are centres in a 360 × 202 landscape.
 const Journey=(()=>{
 const routes=['Лесная тропа','Дом на холме','Бухта сокровищ','Снежная вершина','Город чудес']
-const rows=`lake|лейка|Из крошечной лейки льётся целое озеро.|A blue lake.|Голубое озеро.|lake,177,123,159,0 wateringcan,90,54,102,47 💧,126,98,27,0 💧,139,116,18,0
+const rows=`lake|лейка|Из крошечной лейки льётся целое озеро.|A blue lake.|Голубое озеро.|pond,185,101,181,0 can,118,54,115,22 💧,170,91,24,0 💧,177,111,20,0
 bee|бисер|Пчела собирает бисер вместо пыльцы.|A little bee.|Маленькая пчела.|🌸,229,133,117,0 📿,177,108,81,20 🐝,124,71,103,-13
 bread|бредёт|Ломтик хлеба бредёт по лесу в огромных ботинках.|I like bread.|Я люблю хлеб.|🥾,151,154,59,-5 🥾,210,151,60,-26 🍞,179,93,119,10
 tree|три|На дереве вместо яблок растут три большие тройки.|A tall tree.|Высокое дерево.|🌳,180,102,181,0 3,145,85,44,-12 3,182,51,46,8 3,215,97,46,12
@@ -62,6 +62,9 @@ const ink='#26394b',cream='#fff8e6',orange='#f17c30',red='#ed504c',gold='#ffd352
 const face=c=>circle(6,9,6,c)+circle(30,9,6,c)+circle(18,19,16,c)+circle(18,25,7,cream)+circle(18,22,3,ink)
 const eyes=c=>circle(11,17,2,c)+circle(25,17,2,c)
 const custom={
+ pond:'<ellipse cx="18" cy="27" rx="18" ry="6" fill="#308dc1"/><ellipse cx="18" cy="26.4" rx="16" ry="4.6" fill="#6ad9e8"/><path d="M5 26Q8 25 11 26T18 26M15 29Q18 28 21 29T29 29M20 24H26" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>',
+ can:'<circle cx="7" cy="19" r="6" stroke="#14685f" stroke-width="2.5" fill="none"/>'+path('M18 22L30 11L33 14L21 28Z','#077669')+path('M28 13L30 8L36 14L32 16Z',gold)+path('M7 11H23V29H7Z','#f4673f')+path('M7 11V8H23V11Z',gold)+circle(15,20,5,cream)+circle(15,20,3,gold),
+
  '3':'<text x="18" y="30" text-anchor="middle" fill="#ffb134" stroke="#742927" stroke-width="1.5" font-family="Arial" font-weight="900" font-size="35">3</text>',
  z:'<text x="3" y="26" fill="#334681" font-weight="bold" font-size="25">Z</text>',
  tarp:path('M0 19L16 8L36 18L36 22L16 13L0 23Z','#579ed8'),

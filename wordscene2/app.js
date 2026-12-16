@@ -12,7 +12,21 @@ const key='wordscene2.v1', day=Model.day
 let recallMs=null
 let db={v:1,auto:true,cards:{},known:[],log:[],picked:[],session:null},words=[],page='home',size=10,query='',theme='',grade='',book='',statusFilter='',limit=40,toastTimer,answer=false,hint=false,start=0,elapsed=0,paused=false,blocked=false
 function note(t){if(modal.open){const el=document.createElement('p');el.textContent=t;modal.append(el);el.scrollIntoView({block:'nearest'});return}$('#note').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#note').textContent='',4200)}
-function save(){try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(db))}catch{note('Нет доступа к памяти. Сохрани копию в настройках.')}}
+let savedValue=null
+function save(){
+ try{
+  if(blocked)throw Error()
+  const current=localStorage.getItem(key)??null
+  if(current!==savedValue){
+   const newer=JSON.parse(current)
+   if(!valid(newer))throw Error()
+   db=newer;savedValue=current;modal.close();home()
+   note('Прогресс изменился в другой вкладке. Загружена свежая версия.')
+   throw new Error('conflict')
+  }
+  const value=JSON.stringify(db)
+  localStorage.setItem(key,value);savedValue=value
+ }catch(err){if(err.message==='conflict')return false;note('Нет доступа к памяти. Сохрани копию в настройках.')}return true}
 function popup(html){modal.innerHTML='<header><b>WordScene</b>'+close+'</header>'+html;if(!modal.open)modal.showModal();modal.scrollTop=0}
 const due=()=>Object.keys(db.cards).map(Number).filter(i=>db.cards[i].due<=day()).sort((a,b)=>db.cards[a].due-db.cards[b].due)
 const fresh=i=>!db.cards[i]&&!db.known.includes(i)
@@ -97,7 +111,7 @@ function begin(ids,review=false,scheduled=false){
  if(!ids.length)return note('Выбери хотя бы одно слово')
  db.session=Model.begin(ids.slice(0,100),review,scheduled?db.cards:null)
  db.picked=db.picked.filter(i=>!ids.includes(i));db.known=db.known.filter(i=>!ids.includes(i))
- modal.close();save();learn()
+ modal.close();if(save())learn()
 }
 const audio=i=>btn('say:'+i,ic('sound'),'icon audio','Послушать слово')
 function picture(w){
@@ -134,13 +148,13 @@ function reveal(help){
  hint=hint||help
  if(recallMs===null)recallMs=Math.round(elapsed+performance.now()-start)
  if(help){
-  db.session.queue[0].assisted=true;save()
+  db.session.queue[0].assisted=true;if(!save())return
   $('#reveal').innerHTML=w.story?Journey.scene(w):'<h3>'+h((d?w.ru:w.en)[0])+'…</h3>'
   $('#controls').innerHTML='<p class="center">Попробуй ещё раз. Это попытка с подсказкой.</p>'+btn('reveal','Показать ответ','primary wide')
   return
  }
  answer=true
- db.session.queue[0].assisted=true;save()
+ db.session.queue[0].assisted=true;if(!save())return
  $('#reveal').innerHTML='<div class="sayline"><h3>'+h(d?w.ru:w.en)+'</h3>'+(!d?audio(id):'')+'</div>'+(hint?picture(w):'')
  $('#controls').innerHTML=hint?btn('no','Дальше','primary wide'):'<p class="center">Получилось без подсказки?</p><div class="pair">'+btn('no','Пока нет','soft')+btn('yes','Да, верно','primary')+'</div>'
  if(!d&&db.auto)speak(id,true)
@@ -151,8 +165,8 @@ function advance(ok){
  const ev=s.events[s.events.length-1]
  if(recallMs!==null)ev.recallMs=recallMs
  if(ev.d===0&&words.some(w=>w.i!==ev.id&&w.ru===words[ev.id].ru))ev.initialShown=true
- if(s.queue.length){save();learn();return}
- Model.finish(db,s);save()
+ if(s.queue.length){if(save())learn();return}
+ Model.finish(db,s);if(!save())return
  const missed=s.ids.filter(i=>!db.cards[i].pass)
  const first=s.ids.map(id=>s.events.find(e=>e.id===id&&e.d===0)).filter(Boolean)
  const successes=first.filter(e=>e.ok).length
@@ -190,7 +204,7 @@ function spell(){
   if(ok)typed.correct++
   typed.index++
   ;(db.writing??=[]).push({day:day(),id:w.i,ok})
-  save()
+  if(!save())return
   $('#typing').hidden=true
   $('#result').innerHTML='<h3>'+(ok?'Верно!':'Сравни написание')+'</h3>'+(ok?'':'<p>'+h(v)+'</p>')+'<h2>'+h(w.en)+'</h2>'+audio(w.i)+btn('spellNext',typed.index===ids.length?'Результат':'Дальше','primary wide')
   if(db.auto)speak(w.i,true)
@@ -238,7 +252,7 @@ const duration=e=>{let s=Math.round(e.reduce((a,x)=>a+x.ms,0)/1000);return Math.
 const pct=events=>events.length?Math.round(events.filter(x=>x.ok).length*100/events.length)+'%':'—'
 function metrics(){
  const m=(n,t)=>'<div><strong>'+n+'</strong><small>'+t+'</small></div>'
- return '<section class="metrics">'+m(Object.keys(db.cards).length,'в работе')+m(Object.values(db.cards).filter(x=>x.step>=3).length,'закреплено')+m(db.log.length,'занятий')+'</section>'
+ return '<section class="metrics">'+m(Object.keys(db.cards).length,'в работе')+m(Object.values(db.cards).filter(x=>x.step>=3).length,'закреплено')+m(db.log.length,db.log.length%100>=11&&db.log.length%100<=14?'занятий':db.log.length%10===1?'занятие':[2,3,4].includes(db.log.length%10)?'занятия':'занятий')+'</section>'
 }
 function stats(){
  const events=db.log.flatMap(x=>x.events),answers=events.filter(x=>x.d!==2)
@@ -351,7 +365,7 @@ async function init(){
  window.WordSceneCatalog={words:base.words}
  window.dispatchEvent(new Event('wordscene-catalog-ready'))
  try{
-  const v=localStorage.getItem(key)
+  const v=localStorage.getItem(key);savedValue=v??null
   if(v){const x=JSON.parse(v);if(!valid(x))throw Error();db=x}
  }catch{blocked=true;note('Прогресс недоступен. Проверь настройки хранилища.')}
  home()
