@@ -6,8 +6,9 @@ function catalog(base,extra){
  const words=base.words.map(w=>{
   const unit=w.curriculum?.E||'',g=Number(unit[0])||2
   const m=unit.match(/Module (\d+)/i),u=unit.match(/Unit[e]? (\d+)/i)
-  const mod=m?.[1]||(g===3&&u?Math.ceil(+u[1]/2):'')
-  return {...w,grade:g,theme:topics[w.topics[0]]||'Разное',book:unit?'Spotlight '+g+(mod?' · Модуль '+mod:' · '+unit.slice(3).replace(/, с\..*/,'').replace(/\.$/,'')):'',original:true}
+  const second={'My home':1,'In the bath':1,'My birthday':2,'My favourite food':2,'Yummy chocolate':2,'My animals':3,'I can jump':3,'At the circus':3,'My toys':4,'She has got blue eyes':4,'My holidays':5,'Itʹs windy!':5}
+  const mod=m?.[1]||(g===3&&u?Math.ceil(+u[1]/2):g===2?second[unit.slice(3).replace(/\.$/,'')]:'')
+  return {...w,grade:g,theme:topics[w.topics[0]]||'Тело и здоровье',book:unit?'Spotlight '+g+(mod?' · Модуль '+mod:' · '+unit.slice(3).replace(/, с\..*/,'').replace(/\.$/,'')):'',original:true}
  })
  const keys=new Set(words.map(w=>w.en))
  for(const line of extra.trim().split(/\r?\n/)){

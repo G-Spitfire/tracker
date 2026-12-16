@@ -9,6 +9,7 @@ const close=btn('close',ic('x'),'icon','Закрыть'),gear=btn('settings',ic(
 const fmt=n=>n+' '+(n%100>=11&&n%100<=14?'слов':n%10===1?'слово':n%10>=2&&n%10<=4?'слова':'слов')
 const norm=s=>s.toLowerCase().replaceAll('ё','е').replace(/[’‘]/g,"'").trim()
 const key='wordscene2.v1', day=Model.day
+let recallMs=null
 let db={v:1,auto:true,cards:{},known:[],log:[],picked:[],session:null},words=[],page='home',size=10,query='',theme='',grade='',book='',statusFilter='',limit=40,toastTimer,answer=false,hint=false,start=0,elapsed=0,paused=false,blocked=false
 function note(t){if(modal.open){const el=document.createElement('p');el.textContent=t;modal.append(el);el.scrollIntoView({block:'nearest'});return}$('#note').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#note').textContent='',4200)}
 function save(){try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(db))}catch{note('Нет доступа к памяти. Сохрани копию в настройках.')}}
@@ -76,9 +77,14 @@ function picture(w){
 }
 function learn(){
  const s=db.session,{id,d}=s.queue[0],w=words[id],study=d===2
- answer=hint=false
+ const similar=d===0&&words.some(x=>x.i!==id&&x.ru===w.ru)
+ const prompt=similar?w.ru+' ('+w.en[0]+'…)':w.ru
+ answer=hint=false;recallMs=null
  const left=new Set([...s.left,...s.queue.map(x=>x.id)]).size,done=s.ids.length-left
- show('lesson','<div class="lesson"><header>'+btn('pause',ic('x'),'icon','Пауза')+'<b>'+(study?'Запоминаем':d?'На русский':'На английский')+'</b><small>'+done+' из '+s.ids.length+'</small></header><progress max="'+s.ids.length+'" value="'+done+'"></progress><section class="face center"><small>'+h(w.theme)+'</small><h2>'+h(d?w.en:w.ru)+'</h2>'+(d?audio(id):'')+'<div id="reveal"></div></section><div id="controls"></div></div>')
+ const introduced=s.ids.length-s.left.length-s.queue.filter(x=>x.d===2).length
+ const counter=study?'Слово '+(introduced+1):'Готово '+done
+ const progress=s.review?done:done+(introduced-done)/3
+ show('lesson','<div class="lesson"><header>'+btn('pause',ic('x'),'icon','Пауза')+'<b>'+(study?'Запоминаем':d?'На русский':'На английский')+'</b><small>'+counter+' из '+s.ids.length+'</small></header><progress max="'+s.ids.length+'" value="'+progress+'"></progress><section class="face center"><small>'+h(w.theme)+'</small><h2>'+h(d?w.en:prompt)+'</h2>'+(d?audio(id):'')+'<div id="reveal"></div></section><div id="controls"></div></div>')
  if(study){
  $('#reveal').innerHTML='<h3>'+h(w.ru)+'</h3>'+picture(w)
  $('#controls').innerHTML='<p class="center">Послушай и повтори вслух</p>'+btn('next','Дальше '+ic('go'),'primary wide')
@@ -88,7 +94,7 @@ function learn(){
 }
 function reveal(help){
  const {id,d}=db.session.queue[0],w=words[id]
- hint=help;answer=true
+ hint=help;answer=true;recallMs=Math.round(elapsed+performance.now()-start)
  $('#reveal').innerHTML='<h3>'+h(d?w.ru:w.en)+'</h3>'+(!d?audio(id):'')+(help?picture(w):'')
  $('#controls').innerHTML=help?btn('no','Повторить позже','primary wide'):'<p class="center">Удалось вспомнить без помощи?</p><div class="pair">'+btn('no','Пока нет','soft')+btn('yes','Да, верно','primary')+'</div>'
  if(!d&&db.auto)speak(id,true)
@@ -96,6 +102,9 @@ function reveal(help){
 function advance(ok){
  const s=db.session,ms=Math.round(elapsed+performance.now()-start)
  Model.act(s,ok,ms,hint)
+ if(recallMs!==null)s.events[s.events.length-1].recallMs=recallMs
+ const ev=s.events[s.events.length-1]
+ if(ev.d===0&&words.some(w=>w.i!==ev.id&&w.ru===words[ev.id].ru))ev.initialShown=true
  if(s.queue.length){save();learn();return}
  Model.finish(db,s);save()
  const missed=s.ids.filter(i=>!db.cards[i].pass)
@@ -148,14 +157,14 @@ function stats(){
  const events=db.log.flatMap(x=>x.events),answers=events.filter(x=>x.d!==2)
  const line=(t,n)=>'<div class="section"><span>'+t+'</span><b>'+n+'</b></div>'
  const scores=[1,7,30].map(t=>{
-  const seen=new Set(),a=answers.filter(x=>{if(x.d!==0||x.day-db.cards[x.id].start!==t||seen.has(x.id))return false;seen.add(x.id);return true})
+  const seen=new Set(),a=answers.filter(x=>{if(x.d!==0||x.initialShown||x.day-db.cards[x.id].start!==t||seen.has(x.id))return false;seen.add(x.id);return true})
   return line('День '+t,a.length?pct(a)+' · '+a.filter(x=>x.ok).length+' из '+a.length:'Нет проверки')
  }).join('')
  const mistakes=new Map()
  for(const x of answers)if(!x.ok)mistakes.set(x.id,(mistakes.get(x.id)||0)+1)
  const hard=[...mistakes].sort((a,b)=>b[1]-a[1]).slice(0,6)
  const largest=Math.max(0,...db.log.filter(l=>!l.review).map(l=>new Set(l.events.map(x=>x.id)).size))
- show('stats',head('Мой прогресс')+metrics()+'<p>Закреплены слова с тремя успешными повторениями подряд.</p><section class="box"><h2>Мои достижения</h2>'+line('Самый большой набор',fmt(largest))+line('Дней с занятиями',new Set(db.log.map(l=>l.day)).size)+line('Время занятий',duration(events))+line('Уже знал до старта',db.known.length)+'</section><section class="box"><h2>Как я вспоминаю</h2>'+line('На английский',pct(answers.filter(x=>x.d===0)))+line('На русский',pct(answers.filter(x=>x.d===1)))+line('Ответов',answers.length)+line('С подсказкой',answers.filter(x=>x.hint).length)+'<p>По твоим отметкам за все попытки. Подсказка не засчитывается как самостоятельный ответ.</p></section><section class="box"><h2>Что осталось в памяти</h2>'+scores+'<p>Первая попытка назвать английское слово в указанный день после знакомства. Пропущенные проверки исключены.</p></section>'+(hard.length?'<section class="box"><h2>Чаще ошибаюсь</h2>'+hard.map(([id,n])=>btn('detail:'+id,h(words[id].en)+' · '+n,'soft')).join(' ')+'</section>':'')+btn('export','Скачать отчёт без имени','soft wide'))
+ show('stats',head('Мой прогресс')+metrics()+'<p>Закреплены слова с тремя успешными повторениями подряд.</p><section class="box"><h2>Мои достижения</h2>'+line('Самый большой набор',fmt(largest))+line('Дней с занятиями',new Set(db.log.map(l=>l.day)).size)+line('Время занятий',duration(events))+line('Уже знал до старта',db.known.length)+'</section><section class="box"><h2>Как я вспоминаю</h2>'+line('На английский',pct(answers.filter(x=>x.d===0)))+line('На русский',pct(answers.filter(x=>x.d===1)))+line('Ответов',answers.length)+line('С подсказкой',answers.filter(x=>x.hint).length)+'<p>По твоим отметкам за все попытки. Подсказка не засчитывается как самостоятельный ответ.</p></section><section class="box"><h2>Что осталось в памяти</h2>'+scores+'<p>Первая попытка назвать английское слово в указанный день после знакомства. Пропуски и вопросы с первой буквой исключены.</p></section>'+(hard.length?'<section class="box"><h2>Чаще ошибаюсь</h2>'+hard.map(([id,n])=>btn('detail:'+id,h(words[id].en)+' · '+n,'soft')).join(' ')+'</section>':'')+btn('export','Скачать отчёт без имени','soft wide'))
 }
 function settings(){
  popup('<h2>Настройки</h2><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для офлайн-озвучки установи английский голос на устройстве.</p><h3>Мои данные</h3><p>Прогресс хранится только в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Для установки открой меню браузера и выбери «На экран Домой» или «Установить приложение».</p><small>WordScene 2 · '+words.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники и лицензии</a></p>')

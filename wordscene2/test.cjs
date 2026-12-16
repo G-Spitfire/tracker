@@ -1,3 +1,4 @@
+process.chdir(__dirname)
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),M=require('./model'),data=require('./words.json'),extra=fs.readFileSync('school.txt','utf8'),words=M.catalog(data,extra)
 assert.equal(words.length,1368)
 assert.equal(new Set(words.map(w=>w.en)).size,words.length)

@@ -1,4 +1,4 @@
-const cacheName='wordscene2-20261216-1'
+const cacheName='wordscene2-20261216-2'
 const files=['./','index.html','tips.js','model.js','style.css','app.js','school.txt','words.json','illustrations.js','fox.svg','hills.svg','icon.png','small.png','app.webmanifest','ATTRIBUTION.md']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files))))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('wordscene2-')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
