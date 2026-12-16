@@ -1,4 +1,4 @@
-const cacheName='wordscene2-20261216-23'
+const cacheName='wordscene2-20261216-24'
 const files=['./','index.html','journey.js','tips.js','model.js','style.css','app.js','school.txt','words.json','illustrations.js','fox.svg','hills.svg','icon.png','small.png','app.webmanifest','ATTRIBUTION.md']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files.map(f=>new Request(new URL(f,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())))
 self.addEventListener('message',e=>{if(e.data==='update')self.skipWaiting()})

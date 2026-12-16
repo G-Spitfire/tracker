@@ -100,3 +100,5 @@ button:hover:not(:disabled){filter:brightness(.97)}
  #controls .pair button{font-size:15px;gap:4px}.option{min-height:78px;font-size:15px}
  .trailCaption{font-size:11px}.summary img{height:63%;right:2%}
 }
+
+.frame{padding:10px 0 20px;border-bottom:1px solid #dfe9e6}.frame h3{margin:0}.frame .story{margin:10px 0;font-size:17px}.frame .section{margin-bottom:0}.frame .stage{margin:10px auto!important}.frame p{margin:0 0 10px}.pair button{min-width:0;white-space:normal}

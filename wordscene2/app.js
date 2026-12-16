@@ -7,7 +7,7 @@ const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceA
 const btn=(a,t,c='',label='',dis=false)=>'<button data-a="'+a+'" class="'+c+'" '+(label?'aria-label="'+label+'"':'')+(dis?' disabled':'')+'>'+t+'</button>'
 const close=btn('close',ic('x'),'icon','Закрыть'),gear=btn('settings',ic('gear'),'icon','Настройки')
 const fmt=n=>n+' '+(n%100>=11&&n%100<=14?'слов':n%10===1?'слово':n%10>=2&&n%10<=4?'слова':'слов')
-const norm=s=>s.toLowerCase().replaceAll('ё','е').replace(/[’‘]/g,"'").trim()
+const norm=s=>s.toLowerCase().replaceAll('é','e').replaceAll('ё','е').replace(/[’‘]/g,"'").trim()
 const key='wordscene2.v1', day=Model.day
 let recallMs=null
 let db={v:1,auto:true,cards:{},known:[],log:[],picked:[],session:null},words=[],page='home',size=10,query='',theme='',grade='',book='',statusFilter='',limit=40,toastTimer,answer=false,hint=false,start=0,elapsed=0,paused=false,blocked=false
@@ -48,7 +48,7 @@ function show(p,html){
 }
 const trail=()=>Object.values(Journey.cards).map(c=>words.find(w=>w.en===c.en))
 const tourIds=r=>trail().filter(w=>r.includes(w.route)).map(w=>w.i)
-const routeArt=['tree','mug','shark','star','train']
+const routeArt=['tree','mug','shark','star','train','plum','ball','castle','money','between']
 let stages=new Set(),typed=null
 function trailStatus(){
  const ids=trail().map(w=>w.i)
@@ -60,15 +60,15 @@ function home(){
  const route=Journey.routes.findIndex((_,j)=>tourIds([j]).some(i=>fresh(i)))
  const left=tourIds([route]).filter(fresh)
  const title=s?'Продолжим?':n?'Пора повторить':route<0?'Новые слова':Journey.routes[route]
- const sub=s?fmt(s.ids.length)+' · '+Math.floor(progressOf(s)*100)+'% пройдено':n?fmt(n)+' на сегодня':route<0?'Словарь · '+words.length:'Маршрут '+(route+1)+' из 5 · '+fmt(left.length)
- show('home',head('<img src="fox.svg" alt="">WordScene <sup>2.3</sup>')+
+ const sub=s?fmt(s.ids.length)+' · '+Math.floor(progressOf(s)*100)+'% пройдено':n?fmt(n)+' на сегодня':route<0?'Словарь · '+words.length:'Маршрут '+(route+1)+' из 10 · '+fmt(left.length)
+ show('home',head('<img src="fox.svg" alt="">WordScene <sup>2.4</sup>')+
  '<section class="hero"><img src="fox.svg" alt=""><div><small>'+sub+'</small><h2>'+title+'</h2>'+
  btn(s?'resume':n?'review':route<0?'choose':'quick:'+route,(s?'Продолжить':n?'Повторить':'Начать')+ic('go'),'primary')+'</div></section>'+
- '<div class="section"><h2>Путешествие</h2>'+btn('journey','Все 50 слов '+ic('go'),'link')+'</div>'+
- '<div class="path">'+Journey.routes.map((name,j)=>{
+ '<div class="section"><h2>Путешествие</h2>'+btn('journey','Все 100 слов '+ic('go'),'link')+'</div>'+
+ '<div class="pair">'+btn('preview','Уроки 6–10','soft')+btn('gallery:5','Все картинки','soft')+'</div>'+'<div class="path" style="margin-top:12px">'+Journey.routes.map((name,j)=>{
  const count=tourIds([j]).filter(i=>db.cards[i]).length
  return btn('trip:'+j,Journey.scene(Journey.cards[routeArt[j]])+'<small>'+count+'/10</small>',count===10?'complete':route===j?'current':'',name)
- }).join('')+'</div><div class="trailCaption"><span>'+progress.seen+' из 50 в работе</span><span>После повторения · '+progress.passed+'</span></div>'+
+ }).join('')+'</div><div class="trailCaption"><span>'+progress.seen+' из 100 в работе</span><span>После повторения · '+progress.passed+'</span></div>'+
  '<div class="section"><h2>Мои занятия</h2>'+btn('how','Как учить?','link')+'</div>'+
  (db.picked.length?row('pickedListHome','check','Моя подборка',fmt(db.picked.length)+' в словаре'):'')+
  row('paste','list','Домашнее задание','Вставь слова из учебника')+
@@ -78,11 +78,16 @@ function home(){
  '<div class="section"><h2>Мой прогресс</h2>'+btn('stats','Подробнее','link')+'</div>'+metrics()+
  (total&&!n?'<p class="center">Следующее повторение — '+date(Math.min(...Object.values(db.cards).map(x=>x.due)))+'</p>':''))
 }
+function gallery(j){
+ const items=trail().filter(w=>w.route===j)
+ popup('<div class="section">'+btn('gallery:'+((j+9)%10),'←','soft','Назад')+'<b>'+(j+1)+' / 10</b>'+btn('gallery:'+((j+1)%10),'→','soft','Далее')+'</div><h2>'+h(Journey.routes[j])+'</h2><p>Просмотр без оценок. Прогресс не меняется.</p>'+
+ items.map(w=>'<article class="frame"><div class="section"><h3>'+h(w.en)+'</h3>'+audio(w.i)+'</div><p>'+h(w.ru)+'</p>'+journeyPicture(w)+'</article>').join('')+btn('gallery:'+((j+1)%10),'Следующая серия →','primary wide'))
+}
 function tour(){
  const ids=tourIds([...stages]),newIds=ids.filter(fresh)
- popup('<h2>Путешествие</h2><p>Выбери один или несколько маршрутов. Размер блока зависит от ответов.</p>'+
+ popup('<h2>Путешествие</h2><p>Отмечено маршрутов · '+stages.size+'. В каждом по 10 слов.</p>'+
  Journey.routes.map((r,j)=>btn('route:'+j,Journey.scene(Journey.cards[routeArt[j]])+'<span>'+r+'<small>'+fmt(tourIds([j]).filter(fresh).length)+' без отметок</small></span>'+ic(stages.has(j)?'check':'plus'),'route '+(stages.has(j)?'on':''))).join('')+
- '<div class="section">'+btn('allroutes',stages.size===5?'Снять выбор':'Все 50 слов','link')+btn('browse','Список слов','link','',!ids.length)+'</div>'+
+ '<div class="section">'+btn('allroutes',stages.size===10?'Снять выбор':'Все 100 слов','link')+btn('browse','Список слов','link','',!ids.length)+'</div>'+
  btn('tourStart','Начать · '+ids.length,'primary wide','',!ids.length)+
  (newIds.length&&newIds.length!==ids.length?btn('onlyNew','Только новые · '+newIds.length,'soft wide'):'')+
  (newIds.length?btn('tourSelect','Отметить знакомые перед стартом','link wide'):''))
@@ -120,6 +125,7 @@ const audio=i=>btn('say:'+i,ic('sound'),'icon audio','Послушать сло�
 function picture(w){
  if(w.story)return journeyPicture(w)
  if(w.original&&w.en!=='head')return '<div class="art">'+WordSceneIllustrations.render(w)+'</div><p>'+h(w.scene)+'</p>'
+ if(w.sample)return '<p class="story" lang="en">'+h(w.sample)+'</p>'
  const extra=hooks[w.en]||extraHint(w)
  return '<div class="symbol">'+(extra?.[0]||'')+'</div><p>'+h(extra?.[1]||('Представь '+(w.theme==='Действия и общение'?'это действие':'ситуацию с этим словом')+'. Закрой перевод ладонью и повтори вслух.'))+'</p>'
 }
@@ -257,7 +263,7 @@ function spell(){
   e.preventDefault()
   const v=norm($('#entry').value)
   if(!v||$('#typing').hidden)return
-  const ok=v===norm(w.en)
+  const ok=(['March','march','IT','it'].includes(w.en)?$('#entry').value.trim()===w.en:v===norm(w.en))||({start:'begin',begin:'start'}[w.en]===v)
   if(ok)typed.correct++
   typed.index++
   ;(db.writing??=[]).push({day:day(),id:w.i,ok})
@@ -271,7 +277,7 @@ function spell(){
 const hooks={head:['🙂','Положи ладони на голову.'],jump:['🦘','Покажи, как прыгает кенгуру.'],hello:['👋','Помаши рукой и поздоровайся.'],bye:['👋','Помаши на прощание.'],friend:['🤝','Вспомни лучшего друга.'],teacher:['🧑‍🏫','Представь учителя у доски.'],hand:['✋','Подними ладонь.'],sunny:['☀️','Представь яркое солнце.'],snowy:['🌨️','Представь, как падают снежинки.'],blackboard:['🧑‍🏫','Покажи, как пишешь на доске.'],read:['📖','Открой воображаемую книгу.'],write:['✍️','Напиши слово пальцем в воздухе.'],smile:['😊','Улыбнись!'],clap:['👏','Хлопни в ладоши.'],listen:['👂','Приложи руку к уху.'],look:['👀','Посмотри вдаль.'],drink:['🥤','Сделай воображаемый глоток.'],eat:['🍎','Представь, что кусаешь яблоко.'],morning:['🌅','Вспомни рассвет.'],night:['🌙','Представь луну в окне.']}
 function options(arr,v,t){return '<option value="">'+t+'</option>'+[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru')).map(x=>'<option '+(x===v?'selected':'')+'>'+h(x)+'</option>').join('')}
 function dictionary(){
- show('book',head('Словарь')+'<input id="q" type="search" placeholder="Слово или перевод" aria-label="Поиск" value="'+h(query)+'"><div class="filters"><select id="grade" aria-label="Рекомендуемый класс">'+options(['2','3','4'],grade,'Класс')+'</select><select id="theme" aria-label="Тема">'+options(words.map(w=>w.theme),theme,'Все темы')+'</select><select id="book" aria-label="Раздел Spotlight">'+options(words.map(w=>w.book),book,'Spotlight')+'</select><select id="statusFilter" aria-label="Статус">'+options(['Путешествие',...(stages.size?['Маршрут']:[]),'Новые','Выбрано','Уже знаю','В работе','На повторение'],statusFilter,'Статус')+'</select></div><div class="section">'+btn('paste','Вставить список','link')+btn('clear','Сбросить фильтры','link')+'</div><div id="results"></div><div id="pick"></div>')
+ show('book',head('Словарь')+'<input id="q" type="search" placeholder="Слово или перевод" aria-label="Поиск" value="'+h(query)+'"><div class="filters"><select id="grade" aria-label="Рекомендуемый класс">'+options(['2','3','4'],grade,'Класс')+'</select><select id="theme" aria-label="Тема">'+options(words.map(w=>w.theme),theme,'Все темы')+'</select><select id="book" aria-label="Раздел Spotlight">'+options(words.flatMap(w=>w.books),book,'Spotlight')+'</select><select id="statusFilter" aria-label="Статус">'+options(['Путешествие',...(stages.size?['Маршрут']:[]),'Новые','Выбрано','Уже знаю','В работе','На повторение'],statusFilter,'Статус')+'</select></div><div class="section">'+btn('paste','Вставить список','link')+btn('clear','Сбросить фильтры','link')+'</div><div id="results"></div><div id="pick"></div>')
  $('#q').oninput=e=>{query=e.target.value;limit=40;results()}
  $('#grade').onchange=e=>{grade=e.target.value;book='';$('#book').value='';results()}
  $('#theme').onchange=e=>{theme=e.target.value;results()}
@@ -282,7 +288,7 @@ function dictionary(){
 let filtered=[]
 function results(){
  const q=norm(query)
- filtered=words.filter(w=>(!grade||w.grade==grade)&&(!theme||w.theme===theme)&&(!book||w.book===book)&&(!q||norm(w.en+' '+w.ru).includes(q))&&(!statusFilter||({'Путешествие':!!w.story,'Маршрут':stages.has(w.route),'Новые':fresh(w.i),'Выбрано':db.picked.includes(w.i),'Уже знаю':db.known.includes(w.i),'В работе':!!db.cards[w.i],'На повторение':db.cards[w.i]?.due<=day()})[statusFilter])).sort((a,b)=>Number(norm(b.en)===q)-Number(norm(a.en)===q)||a.en.localeCompare(b.en))
+ filtered=words.filter(w=>(!grade||w.grade==grade)&&(!theme||w.theme===theme)&&(!book||w.books.includes(book))&&(!q||norm(w.en+' '+w.ru).includes(q))&&(!statusFilter||({'Путешествие':!!w.story,'Маршрут':stages.has(w.route),'Новые':fresh(w.i),'Выбрано':db.picked.includes(w.i),'Уже знаю':db.known.includes(w.i),'В работе':!!db.cards[w.i],'На повторение':db.cards[w.i]?.due<=day()})[statusFilter])).sort((a,b)=>Number(norm(b.en)===q)-Number(norm(a.en)===q)||a.en.localeCompare(b.en))
  $('#results').innerHTML='<div class="section"><small>Найдено '+filtered.length+'</small>'+btn('select','Выбрать до 100','link','',!filtered.length)+'</div>'+filtered.slice(0,limit).map(w=>'<div class="item">'+audio(w.i)+btn('detail:'+w.i,h(w.en)+'<small>'+h(w.ru)+'</small>','word')+btn('pick:'+w.i,ic(db.picked.includes(w.i)?'check':'plus'),'icon '+(db.picked.includes(w.i)?'selected':''),'Выбрать '+h(w.en))+'</div>').join('')+(filtered.length>limit?btn('more','Показать ещё','soft wide'):'')+(!filtered.length?'<p>Попробуй другое слово или сбрось фильтры.</p>':'')
  $('#pick').innerHTML=db.picked.length?'<div class="pair">'+btn('unpick','Очистить','soft')+btn('picked','Учить · '+db.picked.length,'primary')+'</div>':''
 }
@@ -290,11 +296,12 @@ function paste(){
  popup('<h2>Домашнее задание</h2><p>Вставь слова или фразы на английском через запятую или с новой строки. До 100 за раз.</p><textarea id="list" aria-label="Список слов" placeholder="mug, cat, good morning"></textarea><div id="match"></div>'+btn('parse','Найти слова','primary wide'))
 }
 function parse(){
- const raw=[...new Set($('#list').value.split(/[,;\n]+/).map(norm).filter(Boolean))]
+ const raw=[...new Set($('#list').value.split(/[,;\n]+/).map(x=>x.trim().replace(/[.!?]+$/,'').replace(/[’‘]/g,"'")).filter(Boolean))]
  const unknown=[],ids=[]
  for(const t of raw){
-  let found=words.filter(w=>norm(w.en)===t)
-  if(found.length)ids.push(...found.map(w=>w.i));else unknown.push(t)
+  let found=words.filter(w=>norm(w.en)===norm(t))
+  if(found.length>1&&found.some(w=>w.en===t))found=found.filter(w=>w.en===t)
+  if(found.length)ids.push(...found.map(w=>w.i).filter(i=>!ids.includes(i)));else unknown.push(t)
  }
  $('#match').innerHTML='<p>В базе '+ids.length+'. '+(unknown.length?'Не нашлись — '+unknown.map(h).join(', '):'')+'</p>'+(ids.length?btn('pickedList','Посмотреть подборку · '+Math.min(ids.length,100),'soft wide'):'')+(ids.length>100?'<p>Выбраны первые 100.</p>':'')
  if(ids.length)$('#match button').onclick=()=>{db.picked=ids.slice(0,100);save();clearFilters();statusFilter='Выбрано';modal.close();dictionary()}
@@ -302,7 +309,7 @@ function parse(){
 function clearFilters(){theme=grade=book=statusFilter=query='';limit=40}
 function detail(i){
  let w=words[i],r=db.cards[i],all=db.log.flatMap(l=>l.events.filter(x=>x.id===i))
- popup('<div class="center"><h2>'+h(w.en)+'</h2>'+audio(i)+'<h3>'+h(w.ru)+'</h3><small>'+h(w.book||w.theme+' · '+w.grade+' класс (ориентир)')+'</small>'+picture(w)+(r?'<p>Ответов '+all.filter(x=>x.d!==2).length+' · ошибок '+all.filter(x=>!x.ok).length+' · подсказок '+all.filter(x=>x.hint).length+'</p><p>Повторить '+date(r.due)+'</p>':'')+(db.known.includes(i)?btn('unknown:'+i,'Вернуть в новые','link'):'')+btn('one:'+i,'Потренироваться','primary wide')+'</div>')
+ popup('<div class="center"><h2>'+h(w.en)+'</h2>'+audio(i)+'<h3>'+h(w.ru)+'</h3><small>'+h(w.books.join(' • ')||w.theme+' · '+w.grade+' класс (ориентир)')+'</small>'+picture(w)+(w.context?'<p>'+h(w.context)+'</p>':'')+(r?'<p>Ответов '+all.filter(x=>x.d!==2).length+' · ошибок '+all.filter(x=>!x.ok).length+' · подсказок '+all.filter(x=>x.hint).length+'</p><p>Повторить '+date(r.due)+'</p>':'')+(db.known.includes(i)?btn('unknown:'+i,'Вернуть в новые','link'):'')+btn('one:'+i,'Потренироваться','primary wide')+'</div>')
 }
 const date=t=>new Date(t*86400000).toLocaleDateString('ru',{day:'numeric',month:'short',timeZone:'UTC'})
 const duration=e=>{let s=Math.round(e.reduce((a,x)=>a+x.ms,0)/1000);return Math.floor(s/60)+' мин '+s%60+' с'}
@@ -330,7 +337,7 @@ function stats(){
  show('stats',head('Мой прогресс')+metrics()+'<p>Закреплены слова с тремя успешными повторениями подряд.</p>'+insights+'<section class="box"><h2>Мои достижения</h2>'+line('Самый большой набор',fmt(largest))+line('Дней с занятиями',new Set(db.log.map(l=>l.day)).size)+line('Время занятий',duration(events))+line('Уже знал до старта',db.known.length)+'</section><section class="box"><h2>Как я вспоминаю</h2>'+line('На английский',pct(answers.filter(x=>x.d===0)))+line('На русский вслух',pct(answers.filter(x=>x.d===1&&x.mode!=='choice')))+line('Выбор перевода',pct(answers.filter(x=>x.mode==='choice')))+line('Ответов',answers.length)+line('С подсказкой',answers.filter(x=>x.hint).length)+'<p>Устно — по твоим отметкам. Выбор проверяется автоматически. Подсказка не засчитывается как самостоятельный ответ.</p></section><section class="box"><h2>Что осталось в памяти</h2>'+scores+'<p>Первая попытка назвать английское слово в указанный день после знакомства. Пропуски и вопросы с первой буквой исключены.</p></section>'+(hard.length?'<section class="box"><h2>Чаще ошибаюсь</h2>'+hard.map(([id,n])=>btn('detail:'+id,h(words[id].en)+' · '+n,'soft')).join(' ')+'</section>':'')+btn('export','Скачать отчёт без имени','soft wide'))
 }
 function settings(){
- popup('<h2>Настройки</h2><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для офлайн-озвучки установи английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Включи, чтобы при знакомстве отвечать без вариантов. В плановом повторении оба перевода всегда устные.</p><h3>Мои данные</h3><p>Прогресс хранится только в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Для установки открой меню браузера и выбери «На экран Домой» или «Установить приложение».</p><small>WordScene 2.3 · '+words.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники и лицензии</a></p>')
+ popup('<h2>Настройки</h2><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для офлайн-озвучки установи английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Включи, чтобы при знакомстве отвечать без вариантов. В плановом повторении оба перевода всегда устные.</p><h3>Мои данные</h3><p>Прогресс хранится только в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Фильтр Spotlight включает тематические подборки, а не полный указатель учебника.</p><details><summary>Сверка словаря</summary><p>Из 427 выбранных слов и выражений по 21 модулю в версии 2.3 было 368. Добавили 59, ещё 22 по школьным темам и 4 для новых сцен. Полнота всех изданий не проверена. Класс на карточке — ориентир. При выборе раздела ищи также в соседних классах.</p><p>Книги для учителя · <a href="https://bibl.nbs2.ru/wp-content/uploads/2023/03/Быкова-Дули-Англ-язык.pdf">2 класс</a> · <a href="https://eng4school.ru/uploads/files/spotlight/Spotlight_3_Teacher-s_book.pdf">3 класс</a> · <a href="https://eng4school.ru/uploads/files/spotlight/Spotlight_4_Teacher-s_book.pdf">4 класс</a></p></details><small>WordScene 2.4 · '+words.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники и лицензии</a></p>')
  $('#oral').onchange=e=>{db.oral=e.target.checked;save()}
  $('#auto').onchange=e=>{db.auto=e.target.checked;save()}
  $('#file').onchange=async e=>{
@@ -371,9 +378,11 @@ document.addEventListener('click',e=>{
  case 'restore':$('#file').click();break
  case 'how':how();break
  case 'phrase':speak(i,false,words[i].example);break
- case 'trip':case 'journey':if(!pauseFirst()){stages=new Set(a==='trip'?[i]:[0,1,2,3,4]);tour()}break
+ case 'gallery':gallery(i);break
+ case 'preview':if(!pauseFirst()){stages=new Set([5,6,7,8,9]);tour()}break
+ case 'trip':case 'journey':if(!pauseFirst()){stages=new Set(a==='trip'?[i]:Journey.routes.map((_,j)=>j));tour()}break
  case 'route':if(stages.has(i))stages.delete(i);else stages.add(i);tour();break
- case 'allroutes':stages=stages.size===5?new Set():new Set([0,1,2,3,4]);tour();break
+ case 'allroutes':stages=stages.size===10?new Set():new Set(Journey.routes.map((_,j)=>j));tour();break
  case 'browse':clearFilters();statusFilter='Маршрут';modal.close();dictionary();break
  case 'tourStart':begin(tourIds([...stages]));break
  case 'onlyNew':begin(tourIds([...stages]).filter(fresh));break
