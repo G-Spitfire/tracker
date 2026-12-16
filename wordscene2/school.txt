@@ -115,3 +115,9 @@
 3 Игры и сказки|castle замок (дворец)
 3 Игры и сказки|crown корона
 3 Дом и комнаты|bin мусорное ведро
+4 Числа|seventeenth семнадцатый|eighteenth восемнадцатый|twenty-first двадцать первый|thirtieth тридцатый|thirty-first тридцать первый
+4 Страны и города|Washington DC Вашингтон, столица США|Edinburgh Эдинбург|Cardiff Кардифф|Belfast Белфаст|the Thames Темза|the Neva Нева|Tower Bridge Тауэрский мост|the Statue of Liberty Статуя Свободы|hometown родной город
+4 Праздники и сказки|Victory Day День Победы|Russia Day День России|New Year's Eve канун Нового года|Christmas tree рождественская ёлка|Mother's Day День матери|Father's Day День отца|Halloween Хэллоуин|riddle загадка|nursery rhyme детский стишок|fairy фея|giant великан|adventure приключение
+4 Путешествия|wheel колесо|platform платформа на станции|return ticket билет туда и обратно|by train на поезде|by bus на автобусе|by plane на самолёте|directions объяснение дороги
+4 Школа и учёба|dictation диктант|spelling правописание|pronunciation произношение|class test классная контрольная|school trip школьная экскурсия|school canteen школьная столовая|deskmate сосед по парте
+4 Покупки|receipt чек из магазина|small change мелочь, монеты|fitting room примерочная|a pair of пара чего-либо|Can I help you Чем могу помочь?|I'd like мне бы хотелось|how many times сколько раз

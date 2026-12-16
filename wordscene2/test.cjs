@@ -1,6 +1,6 @@
 process.chdir(__dirname)
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),M=require('./model'),data=require('./words.json'),extra=fs.readFileSync('school.txt','utf8'),words=M.catalog(data,extra)
-assert.equal(words.length,1453)
+assert.equal(words.length,1500)
 assert.equal(new Set(words.map(w=>w.en)).size,words.length)
 assert(words.every(w=>w.theme&&w.en&&w.ru&&[2,3,4].includes(w.grade)))
 for(const n of [1,5,10,15,25,50,75,100]){
@@ -29,12 +29,12 @@ for(const n of [1,5,10,15,25,50,75,100]){
  }
 }
 console.log('OK: catalog, bounded queues, exposure order, D1/3/7/14/30, hint reset')
-const node=()=>({focus(){},innerHTML:'',value:'',close(){this.open=false},showModal(){this.open=true}})
+const node=()=>({focus(){},innerHTML:'',value:'',hidden:false,close(){this.open=false},showModal(){this.open=true}})
 const nodes={},events={},store={}
-const ctx={console,performance,embedded:[data,extra],Event:class{constructor(type){this.type=type}},setTimeout(){},clearTimeout(){},scrollTo(){},navigator:{},document:{querySelector:q=>nodes[q]??=node(),addEventListener:(k,f)=>events[k]=f},addEventListener:(k,f)=>events[k]=f,dispatchEvent:e=>events[e.type](),localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v}}
+const ctx={confirm:()=>true,console,performance,embedded:[data,extra],Event:class{constructor(type){this.type=type}},setTimeout(){},clearTimeout(){},scrollTo(){},navigator:{},document:{querySelector:q=>nodes[q]??=node(),addEventListener:(k,f)=>events[k]=f},addEventListener:(k,f)=>events[k]=f,dispatchEvent:e=>events[e.type](),localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v}}
 ctx.window=ctx
 vm.createContext(ctx)
-for(const name of ['tips','model','illustrations','journey','lab','app'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
+for(const name of ['memory','model','illustrations','journey','lab','app'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
 function run(s){return vm.runInContext(s,ctx)}
 for(let w of data.words){const svg=ctx.WordSceneIllustrations.render(w);assert(svg.includes('<svg')&&!/undefined|NaN/.test(svg),w.en)}
 const click=a=>events.click({target:{closest:()=>({dataset:{a}})}})
@@ -68,7 +68,7 @@ assert.equal(run('db.session.ids.length'),10)
 for(let i=0;i<5;i++)click('next')
 click('help')
 assert(!nodes['#reveal'].innerHTML.includes('<h3>'))
-assert(nodes['#reveal'].innerHTML.includes('svg'))
+assert(nodes['#reveal'].innerHTML.match(/drawing|artFrame|svg/))
 click('reveal');click('no')
 while(run('db.session')){
  if(run('db.session.queue[0].d===2'))click('next')
@@ -78,7 +78,7 @@ while(run('db.session')){
 }
 assert(run('db.log[0].events.some(e=>e.hint&&!e.ok)'))
 click('spell')
-ctx.document.querySelector('#entry').value=run('words[typed.ids[0]].en.toUpperCase()')
+ctx.document.querySelector('#entry').value=run('words[db.dictation.ids[0]].en.toUpperCase()')
 ctx.document.querySelector('#typing').onsubmit({preventDefault(){}})
 assert(run('db.writing[0].ok'))
 click('spellNext')
@@ -136,7 +136,7 @@ for(const n of [10,50,100]){
  console.log(n+' words, no misses: '+taps+' presses, no immediate repeats')
 }
 run("db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()")
-click('quick:0')
+click('trip:0');click('tourStart')
 for(let i=0;i<5;i++)click('next')
 for(let i=0;i<5;i++){click('reveal');click('yes')}
 click('answer:-1');click('no')
@@ -154,57 +154,106 @@ assert(run('valid(db)'))
 console.log('OK: adaptive groups, retry, partial completion and remaining selection')
 
 run("db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()")
-click('preview');assert.equal(run('tourIds([...stages]).length'),50)
-click('allroutes');assert.equal(run('tourIds([...stages]).length'),100)
+click('journey');assert.equal(run('tourIds([...stages]).length'),100)
 click('tourStart');assert.equal(run('db.session.ids.length'),100)
 assert.equal(run('new Set(trail().map(w=>Journey.scene(w))).size'),100)
 click('pause');click('paste');ctx.document.querySelector('#list').value='IT, March, milk, Milk, how much is it?'
 click('parse');nodes['#match button'].onclick();assert.equal(run('db.picked.map(i=>words[i].en).join("|")'),'IT|March|milk|how much is it')
 for(let w of words)assert(w.ru&&w.books&&w.theme)
 console.log('PASS new routes, unique SVGs, case-sensitive import, 100 words')
-for(let j=0;j<10;j++){
- click('gallery:'+j)
- assert.equal((nodes['dialog'].innerHTML.match(/<svg class="stage"/g)||[]).length,10)
-}
-// Stable 2.3 storage key and ordered English headwords protect existing saved IDs.
+
+// A legacy device keys every saved answer and every active lesson by numeric position.
 assert.equal(run('key'),'wordscene2.v1')
-assert.equal(require('node:crypto').createHash('sha256').update(words.slice(0,1368).map(w=>w.en).join('\n')).digest('hex'),'ac2e8f83aa926e55a62e12c4582b4ee1c283fb79ad7416e4ba83b1efdc68bf2e')
+const digest=n=>require('node:crypto').createHash('sha256').update(words.slice(0,n).map(w=>w.en).join('\n')).digest('hex')
+assert.equal(digest(1453),'744ad9c1af3e0d7f4d1964555983bd69cbd159e5fc75383eed7558d5934ceae8')
+assert.equal(digest(1368),'ac2e8f83aa926e55a62e12c4582b4ee1c283fb79ad7416e4ba83b1efdc68bf2e')
 assert.equal(words.filter(w=>w.books.length).length,539)
-console.log('PASS gallery, tags and original IDs')
-const beforeLab=run('JSON.stringify(db)')
-click('trials')
-assert.equal(run('new Set(reviewWords().map(w=>w.i)).size'),70)
-assert(run('Lab.groups.every(x=>x.length===10)'))
-for(let i=0;i<70;i++){
- click('cardLab:'+i)
- assert(nodes.dialog.innerHTML.includes('class="stage"'))
- assert(!/undefined|NaN/.test(nodes.dialog.innerHTML))
+assert.equal(new Set(words.map(w=>w.ru)).size,1500)
+assert.equal(run('new Set(PaintIndex).size'),160)
+assert.equal(run('words.filter(w=>preferredArt(w)).length'),168)
+assert.equal(run('words.filter(w=>w.symbol).length'),930)
+assert.equal(run("words.filter(w=>w.cue==='скинхед').length"),0)
+for(const name of run('PaintIndex'))assert.equal(words.filter(w=>w.en===name).length,1,name)
+for(const k of run('Object.keys(Memory)'))assert(words.some(w=>w.en===k),k)
+const clean=()=>run("db={v:1,auto:false,known:[],picked:[],session:null,cards:{},log:[]};syncWords();clearFilters();save();modal.close();home()")
+clean()
+assert(!/галерея|7 способов|Уроки 6/i.test(nodes['#root'].innerHTML))
+run(`for(const w of words){
+  const html=picture(w)
+  if(!(w.story||w.scene)||!html||/undefined|NaN|Представь это в своей жизни|Закрой перевод ладонью/.test(html))throw Error(w.en)
+  if(w.example&&!w.translation)throw Error('Translation missing: '+w.en)
+  if(w.plate>=0&&!illustration(w).includes('art/story'))throw Error('Picture missing: '+w.en)
+  if(w.symbol&&w.plate<0&&!illustration(w).includes('visual'))throw Error('Cue missing: '+w.en)
+  if(w.original&&!w.symbol&&w.plate<0&&!preferredArt(w)&&!illustration(w).includes('<svg'))throw Error('SVG missing: '+w.en)
+ }`)
+const cached=vm.runInNewContext(fs.readFileSync('sw.js','utf8')+';files',{self:{addEventListener(){}}})
+for(const file of cached)assert(fs.existsSync(file),file)
+for(let i=0;i<10;i++)assert(cached.includes('art/story'+i+'.webp'))
+console.log('PASS all cards, pictures, cues, bilingual examples, offline assets and original 1,453 positions')
+for(const count of [5,10,15,25,50,75,100]){
+ clean();click('choose');click('size:'+count);click('screen');click('skip');click('add');click('add')
+ const draft=run('JSON.parse(localStorage.getItem(key))')
+ assert(run('valid(db)'));assert.equal(draft.draft.ids.length,2)
+ click('close');click('draft');assert.equal(run('chosen.length'),2)
+ for(let j=2;j<count;j++)click('add')
+ assert.equal(run('db.session.ids.length'),count)
+ assert.equal(run('new Set(db.session.ids).size'),count)
+ assert(run('db.session.ids.every(i=>preferredArt(words[i]))'))
+ assert(run('!db.draft&&valid(db)'))
+ click('next');click('pause');click('home')
+ const saved=run('JSON.stringify(db.session)')
+ run('db=JSON.parse(localStorage.getItem(key));syncWords();home()')
+ click('resume');assert.equal(run('JSON.stringify(db.session)'),saved)
 }
-for(let j=0;j<8;j++){
- click('compareArt:'+j);click('paint:1')
- assert(nodes.dialog.innerHTML.includes('artFrame'))
- click('usePaint')
- assert(run('preferredArt(lastReview.w)'))
- click('paint:0');click('usePaint')
+console.log('PASS selection through UI, saved draft, skip, reload and resume at all sizes')
+clean();click('paste')
+nodes['#list'].value='1. IT, it, march, March, mug, Magpie, mug, Good morning!'
+click('parse');nodes['#ru0'].value='сорока';nodes['#tip0'].value='Птица украла четыре блестящие ложки.'
+nodes['#match button'].onclick()
+assert.equal(run('db.picked.map(i=>words[i].en).join("|")'),'IT|it|march|March|mug|Magpie|good morning')
+assert(run('valid(db)&&db.custom.length===1&&words[1500].custom'))
+assert(run('picture(words[1500]).includes("блестящие")'))
+click('pickedSpell');assert.equal(run('db.dictation.ids.length'),7)
+function typeNext(right=true){
+ const w=run('words[db.dictation.ids[db.dictation.index]]')
+ nodes['#entry'].value=right?w.en:'no_answer'
+ nodes['#typing'].hidden=false;nodes['#typing'].onsubmit({preventDefault(){}})
 }
-click('rateLab:2');click('issues:0');assert(run('flagged().length===1'))
-click('rateLab:0');assert(run('flagged().length===0'))
-assert.equal(run('JSON.stringify(db)'),beforeLab)
-run('db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()')
-click('mixLab')
-assert.equal(run('new Set(pool.slice(0,7).map(i=>Lab.groups.findIndex(g=>g.includes(words[i].en)))).size'),7)
-for(let i=0;i<10;i++)click('add')
-let left=100
-while(run('db.session')&&left-->0){
- const q=run('db.session.queue[0]')
- if(q.d===2)click('next')
- else if(q.options){click('answer:'+q.id);click('correctNext')}
- else {click('reveal');click('yes')}
-}
-assert(left>0)
-assert(run("labScores().every(row=>row[0]!=='—'&&row[1]==='—'&&row[2]==='—')"))
-run("let ev0=db.log[0].events.find(e=>e.d===0);db.log.push({events:[{...ev0,day:ev0.day+1,hint:true},{...ev0,day:ev0.day+1},{...ev0,day:ev0.day+7}]})")
-assert(run("labScores().some(row=>row[1]==='0/1'&&row[2]==='1/1')"))
-click('labResults');assert(nodes.dialog.innerHTML.includes('Что запомнилось'))
-console.log('PASS 70 cards, 8 graphics pairs, isolated ratings, mixed lesson, day 1/7 scoring')
-assert(run("reviewWords().every(w=>!words.some(x=>x.i!==w.i&&x.ru===w.ru))"))
+typeNext(false);click('home');run('db=JSON.parse(localStorage.getItem(key));syncWords()')
+assert(run('valid(db)&&db.dictation.index===1'))
+click('continueSpell')
+while(run('db.dictation')){typeNext();click('spellNext')}
+assert.equal(run('db.writing.length'),7)
+assert(run('valid(db)&&spellErrors.length===1'))
+click('retrySpell');typeNext();click('spellNext')
+assert(run('valid(db)&&db.writing.length===8&&db.writing.at(-1).ok'))
+click('pickedListHome');click('picked');assert(run('valid(db)&&db.session.ids.includes(1500)'))
+click('pause');click('home')
+const custom=run('JSON.stringify(db)')
+assert(!run('valid({...db,custom:[]})'))
+clean()
+ctx.clone=custom;run('db=JSON.parse(clone);syncWords()')
+assert(run('valid(db)&&words[1500].ru==="сорока"'))
+clean();click('paste');nodes['#list'].value=words.slice(0,101).map(x=>x.en).join('\n');click('parse')
+assert(nodes['#match'].innerHTML.includes('до 100'))
+run('spellStart(words.slice(0,100).map(w=>w.i))')
+for(let i=0;i<100;i++){typeNext();click('spellNext')}
+assert(run('!db.dictation&&valid(db)&&db.writing.length===100&&db.writing.every(w=>w.ok)'))
+console.log('PASS custom homework, case-aware matches, 100-word dictation, retry errors, standalone spelling backup')
+clean()
+run(`{
+  const s=Model.begin([1,2,3])
+  while(s.queue.length)Model.act(s,true,100,false,500)
+  Model.finish(db,s,500)
+  for(const t of [501,503,507]){
+   const q=Model.begin([1,2,3],true)
+   while(q.queue.length){const a=q.queue[0];Model.act(q,true,100,t===501&&a.id===1&&a.d===0&&!q.tries['1:0'],t)}
+   Model.finish(db,q,t)
+  }
+}`)
+assert.equal(run('firstRecall(0).length'),3)
+assert.equal(run('firstRecall(1).filter(e=>e.ok).length'),2)
+assert.equal(run('firstRecall(7).filter(e=>e.ok).length'),3)
+assert.equal(run('firstRecall(30).length'),0)
+click('stats');assert(nodes['#root'].innerHTML.includes('2 из 3 · 67%'))
+console.log('PASS delayed recall excludes hints, extra tries and missed days')
