@@ -61,11 +61,12 @@ function home(){
  const left=tourIds([route]).filter(fresh)
  const title=s?'Продолжим?':n?'Пора повторить':route<0?'Новые слова':Journey.routes[route]
  const sub=s?fmt(s.ids.length)+' · '+Math.floor(progressOf(s)*100)+'% пройдено':n?fmt(n)+' на сегодня':route<0?'Словарь · '+words.length:'Маршрут '+(route+1)+' из 10 · '+fmt(left.length)
- show('home',head('<img src="fox.svg" alt="">WordScene <sup>2.4</sup>')+
+ show('home',head('<img src="fox.svg" alt="">WordScene <sup>2.5</sup>')+
  '<section class="hero"><img src="fox.svg" alt=""><div><small>'+sub+'</small><h2>'+title+'</h2>'+
  btn(s?'resume':n?'review':route<0?'choose':'quick:'+route,(s?'Продолжить':n?'Повторить':'Начать')+ic('go'),'primary')+'</div></section>'+
+ row('trials','star','7 способов запомнить','70 карточек · сравнить рисунки')+
  '<div class="section"><h2>Путешествие</h2>'+btn('journey','Все 100 слов '+ic('go'),'link')+'</div>'+
- '<div class="pair">'+btn('preview','Уроки 6–10','soft')+btn('gallery:5','Все картинки','soft')+'</div>'+'<div class="path" style="margin-top:12px">'+Journey.routes.map((name,j)=>{
+ '<div class="pair">'+btn('preview','Уроки 6–10','soft')+btn('gallery:5','Галерея маршрутов','soft')+'</div>'+'<div class="path" style="margin-top:12px">'+Journey.routes.map((name,j)=>{
  const count=tourIds([j]).filter(i=>db.cards[i]).length
  return btn('trip:'+j,Journey.scene(Journey.cards[routeArt[j]])+'<small>'+count+'/10</small>',count===10?'complete':route===j?'current':'',name)
  }).join('')+'</div><div class="trailCaption"><span>'+progress.seen+' из 100 в работе</span><span>После повторения · '+progress.passed+'</span></div>'+
@@ -132,7 +133,7 @@ function picture(w){
 let feedbackTimer=null
 function clearFeedback(){clearTimeout(feedbackTimer);feedbackTimer=null}
 function journeyPicture(w){
- return Journey.scene(w)+'<div class="story">'+h(w.story)+'</div><details class="usage"><summary>Фраза со словом</summary><div class="example">'+btn('phrase:'+w.i,ic('sound'),'icon audio','Послушать пример')+'<span>'+h(w.example)+'<small>'+h(w.translation)+'</small></span></div></details>'
+ return illustration(w)+'<div class="story">'+h(w.story)+'</div><details class="usage"><summary>Фраза со словом</summary><div class="example">'+btn('phrase:'+w.i,ic('sound'),'icon audio','Послушать пример')+'<span>'+exampleLine(w)+'<small>'+h(w.translation)+'</small></span></div></details>'
 }
 function progressOf(s){
  const pending=s.queue.length+s.left.length*3
@@ -149,7 +150,7 @@ function learn(){
  const part=s.group?.length||0
  const counter=study?'Слово '+(introduced+1)+' из '+s.ids.length: s.review?'Повторение':part?'Блок '+s.round+' · '+fmt(part):fmt(s.ids.length)
  const label=study?'Запоминаем':recognition?'Выбери перевод':d?'На русский':'На английский'
- const title=study?(w.story?Journey.routes[w.route]:w.theme):recognition?'Что значит это слово?':d?'Переведи на русский':'Скажи по-английски'
+ const title=study?(w.story?(Lab.names[w.group]||Journey.routes[w.route]):w.theme):recognition?'Что значит это слово?':d?'Переведи на русский':'Скажи по-английски'
  show('lesson','<div class="lesson"><header>'+btn('pause',ic('x'),'icon','Пауза')+'<b>'+label+'</b><small>'+counter+'</small></header><progress aria-label="Ход занятия" max="1" value="'+progressOf(s)+'"></progress><section class="face center '+(study?'study':recognition?'recognition':'recall')+'"><small>'+h(title)+'</small><div class="sayline"><h2 lang="'+(d?'en':'ru')+'">'+h(d?w.en:prompt)+'</h2>'+(d?audio(id):'')+'</div><div id="reveal"></div></section><div id="controls"></div></div>')
  if(study){
   $('#reveal').innerHTML='<h3>'+h(w.ru)+'</h3>'+picture(w)
@@ -177,7 +178,7 @@ function choice(i){
   $('#controls').innerHTML=btn('correctNext','Дальше','primary wide')
   feedbackTimer=setTimeout(()=>{if(page==='lesson'&&db.session?.queue[0]===item&&!document.hidden)advance(true)},800)
  }else{
-  $('#reveal').innerHTML='<small>Правильный перевод</small><h3>'+h(w.ru)+'</h3>'+(w.story?Journey.scene(w):'')
+  $('#reveal').innerHTML='<small>Правильный перевод</small><h3>'+h(w.ru)+'</h3>'+(w.story?illustration(w):'')
   $('#controls').innerHTML='<p class="center">Попробуем ещё раз чуть позже</p>'+btn('no','Дальше','primary wide')
  }
 }
@@ -187,7 +188,7 @@ function reveal(help){
  if(recallMs===null)recallMs=Math.round(elapsed+performance.now()-start)
  db.session.queue[0].assisted=true;if(!save())return
  if(help){
-  $('#reveal').innerHTML=w.story?Journey.scene(w):'<h3>'+h((d?w.ru:w.en)[0])+'…</h3>'
+  $('#reveal').innerHTML=w.story?illustration(w):'<h3>'+h((d?w.ru:w.en)[0])+'…</h3>'
   $('#controls').innerHTML='<p class="center">Попробуй ещё раз с подсказкой</p>'+btn('reveal','Показать ответ','primary wide')
   return
  }
@@ -220,6 +221,7 @@ function advance(ok){
  const item=s.queue[0]
  Model.act(s,ok,ms,hint)
  const ev=s.events[s.events.length-1]
+ if(ev.d===2){const w=words[ev.id],j=Lab.groups.findIndex(g=>g.includes(w.en));if(j>=0){ev.lab=j;ev.paint=preferredArt(w)}}
  if(item.choice)ev.mode='choice'
  if(recallMs!==null)ev.recallMs=recallMs
  if(ev.d===0&&words.some(w=>w.i!==ev.id&&w.ru===words[ev.id].ru))ev.initialShown=true
@@ -288,7 +290,7 @@ function dictionary(){
 let filtered=[]
 function results(){
  const q=norm(query)
- filtered=words.filter(w=>(!grade||w.grade==grade)&&(!theme||w.theme===theme)&&(!book||w.books.includes(book))&&(!q||norm(w.en+' '+w.ru).includes(q))&&(!statusFilter||({'Путешествие':!!w.story,'Маршрут':stages.has(w.route),'Новые':fresh(w.i),'Выбрано':db.picked.includes(w.i),'Уже знаю':db.known.includes(w.i),'В работе':!!db.cards[w.i],'На повторение':db.cards[w.i]?.due<=day()})[statusFilter])).sort((a,b)=>Number(norm(b.en)===q)-Number(norm(a.en)===q)||a.en.localeCompare(b.en))
+ filtered=words.filter(w=>(!grade||w.grade==grade)&&(!theme||w.theme===theme)&&(!book||w.books.includes(book))&&(!q||norm(w.en+' '+w.ru).includes(q))&&(!statusFilter||({'Путешествие':w.route!==undefined,'Маршрут':stages.has(w.route),'Новые':fresh(w.i),'Выбрано':db.picked.includes(w.i),'Уже знаю':db.known.includes(w.i),'В работе':!!db.cards[w.i],'На повторение':db.cards[w.i]?.due<=day()})[statusFilter])).sort((a,b)=>Number(norm(b.en)===q)-Number(norm(a.en)===q)||a.en.localeCompare(b.en))
  $('#results').innerHTML='<div class="section"><small>Найдено '+filtered.length+'</small>'+btn('select','Выбрать до 100','link','',!filtered.length)+'</div>'+filtered.slice(0,limit).map(w=>'<div class="item">'+audio(w.i)+btn('detail:'+w.i,h(w.en)+'<small>'+h(w.ru)+'</small>','word')+btn('pick:'+w.i,ic(db.picked.includes(w.i)?'check':'plus'),'icon '+(db.picked.includes(w.i)?'selected':''),'Выбрать '+h(w.en))+'</div>').join('')+(filtered.length>limit?btn('more','Показать ещё','soft wide'):'')+(!filtered.length?'<p>Попробуй другое слово или сбрось фильтры.</p>':'')
  $('#pick').innerHTML=db.picked.length?'<div class="pair">'+btn('unpick','Очистить','soft')+btn('picked','Учить · '+db.picked.length,'primary')+'</div>':''
 }
@@ -337,7 +339,7 @@ function stats(){
  show('stats',head('Мой прогресс')+metrics()+'<p>Закреплены слова с тремя успешными повторениями подряд.</p>'+insights+'<section class="box"><h2>Мои достижения</h2>'+line('Самый большой набор',fmt(largest))+line('Дней с занятиями',new Set(db.log.map(l=>l.day)).size)+line('Время занятий',duration(events))+line('Уже знал до старта',db.known.length)+'</section><section class="box"><h2>Как я вспоминаю</h2>'+line('На английский',pct(answers.filter(x=>x.d===0)))+line('На русский вслух',pct(answers.filter(x=>x.d===1&&x.mode!=='choice')))+line('Выбор перевода',pct(answers.filter(x=>x.mode==='choice')))+line('Ответов',answers.length)+line('С подсказкой',answers.filter(x=>x.hint).length)+'<p>Устно — по твоим отметкам. Выбор проверяется автоматически. Подсказка не засчитывается как самостоятельный ответ.</p></section><section class="box"><h2>Что осталось в памяти</h2>'+scores+'<p>Первая попытка назвать английское слово в указанный день после знакомства. Пропуски и вопросы с первой буквой исключены.</p></section>'+(hard.length?'<section class="box"><h2>Чаще ошибаюсь</h2>'+hard.map(([id,n])=>btn('detail:'+id,h(words[id].en)+' · '+n,'soft')).join(' ')+'</section>':'')+btn('export','Скачать отчёт без имени','soft wide'))
 }
 function settings(){
- popup('<h2>Настройки</h2><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для офлайн-озвучки установи английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Включи, чтобы при знакомстве отвечать без вариантов. В плановом повторении оба перевода всегда устные.</p><h3>Мои данные</h3><p>Прогресс хранится только в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Фильтр Spotlight включает тематические подборки, а не полный указатель учебника.</p><details><summary>Сверка словаря</summary><p>Из 427 выбранных слов и выражений по 21 модулю в версии 2.3 было 368. Добавили 59, ещё 22 по школьным темам и 4 для новых сцен. Полнота всех изданий не проверена. Класс на карточке — ориентир. При выборе раздела ищи также в соседних классах.</p><p>Книги для учителя · <a href="https://bibl.nbs2.ru/wp-content/uploads/2023/03/Быкова-Дули-Англ-язык.pdf">2 класс</a> · <a href="https://eng4school.ru/uploads/files/spotlight/Spotlight_3_Teacher-s_book.pdf">3 класс</a> · <a href="https://eng4school.ru/uploads/files/spotlight/Spotlight_4_Teacher-s_book.pdf">4 класс</a></p></details><small>WordScene 2.4 · '+words.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники и лицензии</a></p>')
+ popup('<h2>Настройки</h2><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для офлайн-озвучки установи английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Включи, чтобы при знакомстве отвечать без вариантов. В плановом повторении оба перевода всегда устные.</p><h3>Мои данные</h3><p>Прогресс хранится только в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Фильтр Spotlight включает тематические подборки, а не полный указатель учебника.</p><details><summary>Сверка словаря</summary><p>Из 427 выбранных слов и выражений по 21 модулю в версии 2.3 было 368. Добавили 59, ещё 22 по школьным темам и 4 для новых сцен. Полнота всех изданий не проверена. Класс на карточке — ориентир. При выборе раздела ищи также в соседних классах.</p><p>Книги для учителя · <a href="https://bibl.nbs2.ru/wp-content/uploads/2023/03/Быкова-Дули-Англ-язык.pdf">2 класс</a> · <a href="https://eng4school.ru/uploads/files/spotlight/Spotlight_3_Teacher-s_book.pdf">3 класс</a> · <a href="https://eng4school.ru/uploads/files/spotlight/Spotlight_4_Teacher-s_book.pdf">4 класс</a></p></details><small>WordScene 2.5 · '+words.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники и лицензии</a></p>')
  $('#oral').onchange=e=>{db.oral=e.target.checked;save()}
  $('#auto').onchange=e=>{db.auto=e.target.checked;save()}
  $('#file').onchange=async e=>{
@@ -378,6 +380,14 @@ document.addEventListener('click',e=>{
  case 'restore':$('#file').click();break
  case 'how':how();break
  case 'phrase':speak(i,false,words[i].example);break
+ case 'trials':trials();break
+ case 'labResults':scoreTable();break
+ case 'mixLab':mixLab();break
+ case 'studyLab':mixLab(i);break
+ case 'cardLab':case 'compareArt':case 'issues':labCard(i,a);break
+ case 'rateLab':rateLab(i);break
+ case 'paint':labCard(lastReview.k,lastReview.mode,!!i);break
+ case 'usePaint':keepFeedback(lastReview.w,{paint:lastReview.paint});labCard(lastReview.k,lastReview.mode);break
  case 'gallery':gallery(i);break
  case 'preview':if(!pauseFirst()){stages=new Set([5,6,7,8,9]);tour()}break
  case 'trip':case 'journey':if(!pauseFirst()){stages=new Set(a==='trip'?[i]:Journey.routes.map((_,j)=>j));tour()}break
@@ -434,7 +444,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 async function init(){
  const [base,extra]=window.embedded||await Promise.all([fetch('words.json').then(r=>r.json()),fetch('school.txt').then(r=>r.text())])
- words=Model.catalog(base,extra);words.forEach((w,i)=>Object.assign(w,Journey.cards[w.en]||{},{i}))
+ words=Model.catalog(base,extra);words.forEach((w,i)=>Object.assign(w,Journey.cards[w.en]||Lab.extra[w.en]||{},{i}))
  window.WordSceneCatalog={words:base.words}
  window.dispatchEvent(new Event('wordscene-catalog-ready'))
  try{

@@ -34,7 +34,7 @@ const nodes={},events={},store={}
 const ctx={console,performance,embedded:[data,extra],Event:class{constructor(type){this.type=type}},setTimeout(){},clearTimeout(){},scrollTo(){},navigator:{},document:{querySelector:q=>nodes[q]??=node(),addEventListener:(k,f)=>events[k]=f},addEventListener:(k,f)=>events[k]=f,dispatchEvent:e=>events[e.type](),localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v}}
 ctx.window=ctx
 vm.createContext(ctx)
-for(const name of ['tips','model','illustrations','journey','app'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
+for(const name of ['tips','model','illustrations','journey','lab','app'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
 function run(s){return vm.runInContext(s,ctx)}
 for(let w of data.words){const svg=ctx.WordSceneIllustrations.render(w);assert(svg.includes('<svg')&&!/undefined|NaN/.test(svg),w.en)}
 const click=a=>events.click({target:{closest:()=>({dataset:{a}})}})
@@ -171,3 +171,40 @@ assert.equal(run('key'),'wordscene2.v1')
 assert.equal(require('node:crypto').createHash('sha256').update(words.slice(0,1368).map(w=>w.en).join('\n')).digest('hex'),'ac2e8f83aa926e55a62e12c4582b4ee1c283fb79ad7416e4ba83b1efdc68bf2e')
 assert.equal(words.filter(w=>w.books.length).length,539)
 console.log('PASS gallery, tags and original IDs')
+const beforeLab=run('JSON.stringify(db)')
+click('trials')
+assert.equal(run('new Set(reviewWords().map(w=>w.i)).size'),70)
+assert(run('Lab.groups.every(x=>x.length===10)'))
+for(let i=0;i<70;i++){
+ click('cardLab:'+i)
+ assert(nodes.dialog.innerHTML.includes('class="stage"'))
+ assert(!/undefined|NaN/.test(nodes.dialog.innerHTML))
+}
+for(let j=0;j<8;j++){
+ click('compareArt:'+j);click('paint:1')
+ assert(nodes.dialog.innerHTML.includes('artFrame'))
+ click('usePaint')
+ assert(run('preferredArt(lastReview.w)'))
+ click('paint:0');click('usePaint')
+}
+click('rateLab:2');click('issues:0');assert(run('flagged().length===1'))
+click('rateLab:0');assert(run('flagged().length===0'))
+assert.equal(run('JSON.stringify(db)'),beforeLab)
+run('db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()')
+click('mixLab')
+assert.equal(run('new Set(pool.slice(0,7).map(i=>Lab.groups.findIndex(g=>g.includes(words[i].en)))).size'),7)
+for(let i=0;i<10;i++)click('add')
+let left=100
+while(run('db.session')&&left-->0){
+ const q=run('db.session.queue[0]')
+ if(q.d===2)click('next')
+ else if(q.options){click('answer:'+q.id);click('correctNext')}
+ else {click('reveal');click('yes')}
+}
+assert(left>0)
+assert(run("labScores().every(row=>row[0]!=='—'&&row[1]==='—'&&row[2]==='—')"))
+run("let ev0=db.log[0].events.find(e=>e.d===0);db.log.push({events:[{...ev0,day:ev0.day+1,hint:true},{...ev0,day:ev0.day+1},{...ev0,day:ev0.day+7}]})")
+assert(run("labScores().some(row=>row[1]==='0/1'&&row[2]==='1/1')"))
+click('labResults');assert(nodes.dialog.innerHTML.includes('Что запомнилось'))
+console.log('PASS 70 cards, 8 graphics pairs, isolated ratings, mixed lesson, day 1/7 scoring')
+assert(run("reviewWords().every(w=>!words.some(x=>x.i!==w.i&&x.ru===w.ru))"))
