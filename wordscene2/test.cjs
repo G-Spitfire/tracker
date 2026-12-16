@@ -29,12 +29,12 @@ for(const n of [1,5,10,15,25,50,75,100]){
  }
 }
 console.log('OK: catalog, bounded queues, exposure order, D1/3/7/14/30, hint reset')
-const node=()=>({innerHTML:'',value:'',close(){this.open=false},showModal(){this.open=true}})
+const node=()=>({focus(){},innerHTML:'',value:'',close(){this.open=false},showModal(){this.open=true}})
 const nodes={},events={},store={}
 const ctx={console,performance,embedded:[data,extra],Event:class{constructor(type){this.type=type}},setTimeout(){},clearTimeout(){},scrollTo(){},navigator:{},document:{querySelector:q=>nodes[q]??=node(),addEventListener:(k,f)=>events[k]=f},addEventListener:(k,f)=>events[k]=f,dispatchEvent:e=>events[e.type](),localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v}}
 ctx.window=ctx
 vm.createContext(ctx)
-for(const name of ['tips','model','illustrations','app'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
+for(const name of ['tips','model','illustrations','journey','app'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
 function run(s){return vm.runInContext(s,ctx)}
 for(let w of data.words){const svg=ctx.WordSceneIllustrations.render(w);assert(svg.includes('<svg')&&!/undefined|NaN/.test(svg),w.en)}
 const click=a=>events.click({target:{closest:()=>({dataset:{a}})}})
@@ -54,3 +54,42 @@ click('pause');click('paste');ctx.document.querySelector('#list').value='mug, ca
 click('parse');assert(nodes['#match'].innerHTML.includes('unknownword'));nodes['#match button'].onclick();assert(run('db.picked.length===4'))
 assert(!run('valid({v:1})'))
 console.log('OK: 502 SVGs, screen + skip, lesson + pause, save, stats, multi-select, paste')
+assert.equal(run('trail().length'),50)
+assert.equal(run('new Set(trail().map(w=>w.i)).size'),50)
+for(const card of run('trail()')){
+ assert(card.story&&card.example&&card.translation)
+ assert(!/undefined|NaN/.test(run('picture(words['+card.i+'])')))
+}
+run("db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()")
+click('trip:0');click('tourStart')
+assert.equal(run('db.session.ids.length'),10)
+for(let i=0;i<5;i++)click('next')
+click('help')
+assert(!nodes['#reveal'].innerHTML.includes('<h3>'))
+assert(nodes['#reveal'].innerHTML.includes('svg'))
+click('reveal');click('no')
+while(run('db.session')){
+ if(run('db.session.queue[0].d===2'))click('next')
+ else{click('reveal');click('yes')}
+}
+assert(run('db.log[0].events.some(e=>e.hint&&!e.ok)'))
+click('spell')
+ctx.document.querySelector('#entry').value=run('words[typed.ids[0]].en.toUpperCase()')
+ctx.document.querySelector('#typing').onsubmit({preventDefault(){}})
+assert(run('db.writing[0].ok'))
+click('spellNext')
+ctx.document.querySelector('#typing').hidden=false
+ctx.document.querySelector('#entry').value='xxxx'
+ctx.document.querySelector('#typing').onsubmit({preventDefault(){}})
+assert(!run('db.writing[1].ok'))
+assert(run('valid(JSON.parse(localStorage.getItem(key)))'))
+const legacy={cards:{0:{start:0,step:2,due:7}},log:[]}
+let session=M.begin([0],true,legacy.cards,7)
+while(session.queue.length)M.act(session,session.events.length>0,200,false,7)
+M.finish(legacy,session,7)
+assert.deepEqual(legacy.cards[0].tracks.map(x=>x.due),[8,14])
+session=M.begin([0],true,legacy.cards,8)
+assert.deepEqual(session.queue,[{id:0,d:0}])
+M.act(session,true,200,false,8);M.finish(legacy,session,8)
+assert.deepEqual(legacy.cards[0].tracks.map(x=>x.due),[10,14])
+console.log('OK: 50 journey scenes, route, hidden answer hints, typed answers, backup, 2.0 migration, independent directions')

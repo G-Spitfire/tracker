@@ -6,3 +6,42 @@ dialog{border:none;border-radius:26px;padding:22px;width:min(94vw,465px);max-hei
 @media(max-width:365px){.hero h2{font-size:25px}.hero .primary{padding:10px}.hero img{width:40%}.row>svg{display:none}.pair{gap:7px}.pair button{padding:8px}main{padding-inline:11px}}
 @keyframes show{from{opacity:.5;transform:translateY(6px)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:365px){.lesson header{gap:4px}.lesson header b{font-size:14px}.lesson header small{font-size:12px}.lesson .face{margin:8px 0}.lesson .face h2,.lesson h3{margin:6px 0}.lesson .center .icon{margin:5px auto}}
+/* Journey */
+sup{font-size:12px;letter-spacing:0;border-radius:8px;color:#0b6252;background:#d9ece2;padding:3px 6px}
+.stage{display:block;width:100%;border-radius:18px}
+.path{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.path button{background:white;flex-direction:column;gap:6px;border:1px solid var(--stroke);border-radius:16px;padding:0 0 7px;overflow:hidden}
+.path .stage{border-radius:0;height:72px;width:129%;max-width:none;flex:none}
+.path .complete{background:var(--pale);border-color:#67a592}
+.path small{color:var(--ink);font-weight:700}
+.legend{margin-top:11px;font-size:13px}
+.route{width:100%;text-align:left;justify-content:start;padding:6px;min-height:60px;margin-top:6px;border:1px solid var(--stroke)}
+.route span{flex:1}
+.route .stage{width:78px;border-radius:11px}
+.route.on{border-color:var(--accent);background:#effaf4;color:var(--accent)}
+.route>svg:last-child{margin-right:7px}
+dialog .stage:not(.route svg){max-height:215px;margin:auto}
+.hero h2{max-width:330px}
+.sayline,.example{display:flex;align-items:center;justify-content:center;gap:12px}
+.sayline h2,.sayline .audio,.sayline h3,.example .audio{margin:0}
+.sayline{margin:9px auto}
+.study h3{margin:0 0 12px;color:var(--accent)}
+.face .stage{max-height:min(28dvh,230px);margin:10px auto}
+.story{font-size:17px;margin:12px auto;line-height:1.35}
+.story b{color:var(--accent)}
+.example{border-top:1px solid var(--stroke);padding-top:10px;text-align:left}
+.example span{font-weight:650}
+.recall{padding-block:36px}
+#entry{width:100%;font-size:22px;border-radius:14px;padding:13px;border:1px solid var(--muted)}
+#result p{overflow-wrap:anywhere}
+#controls{position:sticky;bottom:0;background:var(--paper);padding:4px 0 calc(10px + env(safe-area-inset-bottom))}
+#controls p{margin:4px 0;font-size:15px}
+@media(max-width:540px){
+ .path{gap:6px}.path .stage{height:auto;min-width:165%;width:165%}.path button{border-radius:11px}.path small{font-size:12px}
+ .hero h2{font-size:28px}.hero div{width:59%}.legend{font-size:12px}
+ .face .stage{max-height:22dvh}.story{font-size:16px}
+ .example{font-size:15px}.example small{font-size:13px}.study .sayline{margin:4px auto}
+ .route{gap:8px;font-size:15px}.route .stage{width:60px}.route small{font-size:12px}
+ dialog{padding:17px}.hero small{font-size:12px}
+}
+@media(max-height:700px){.lesson header{margin:0}.face.study{margin:5px auto;padding:10px}.lesson .stage{max-height:20dvh}.story{margin:6px auto}.example{padding-top:5px}.study h3{font-size:20px;margin:0}.study .stage{margin:5px auto}}

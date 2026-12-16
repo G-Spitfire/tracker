@@ -29,9 +29,12 @@ function batch(s){
  let group=s.left.splice(0,5)
  s.queue.push(...group.map(id=>({id,d:2})),...mix(group).map(id=>({id,d:0})),...mix(group).map(id=>({id,d:1})))
 }
-function begin(ids,review=false){
+function begin(ids,review=false,cards=null,t=day()){
  const s={ids,left:[...ids],queue:[],hits:{},tries:{},review,events:[]}
- if(review){s.queue=mix(ids).map(id=>({id,d:0})).concat(mix(ids).map(id=>({id,d:1})))}
+ if(review){
+  s.left=[]
+  s.queue=[0,1].flatMap(d=>mix(ids).filter(id=>!cards||!cards[id]?.tracks||cards[id].tracks[d].due<=t).map(id=>({id,d})))
+ }
  else batch(s)
  return s
 }
@@ -50,15 +53,27 @@ function act(s,ok,ms,hint=false,now=day()){
 }
 function finish(db,s,t=day()){
  for(const id of s.ids){
-  let r=db.cards[id]||{start:t,step:0}
-  const pair=[0,1].map(d=>s.events.find(x=>x.id===id&&x.d===d))
-  const pass=pair.every(x=>x?.ok)
-  const scheduled=t>=r.due
-  if(s.review&&(scheduled||!pass))r.step=pass?Math.min(5,r.step+1):0
-  r.pass=pass;if(scheduled||!pass||!r.due)r.due=t+[1,2,4,7,16,30][r.step]
+  const r=db.cards[id]||{start:s.events.find(e=>e.id===id)?.day??t,step:0,due:t}
+  const tracks=r.tracks||[0,1].map(()=>({step:r.step,due:r.due}))
+  const attempts=[]
+  for(const d of [0,1]){
+   const first=s.events.find(e=>e.id===id&&e.d===d)
+   if(!first)continue
+   const x=tracks[d]
+   attempts.push(first.ok)
+   if(!first.ok){x.step=0;x.due=t+1}
+   else if(x.due<=t){
+    if(s.review)x.step=Math.min(5,x.step+1)
+    x.due=t+[1,2,4,7,16,30][x.step]
+   }
+  }
+  r.tracks=tracks
+  r.step=Math.min(...tracks.map(x=>x.step))
+  r.due=Math.min(...tracks.map(x=>x.due))
+  r.pass=attempts.length>0&&attempts.every(Boolean)
   db.cards[id]=r
  }
- db.log.push({day:t,review:s.review,events:s.events})
+ db.log.push({day:t,review:s.review,events:s.events,edition:21})
  db.session=null
 }
 return {catalog,day,begin,act,finish,mix}
