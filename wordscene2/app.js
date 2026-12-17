@@ -13,18 +13,45 @@ let recallMs=null
 let db={v:1,auto:true,cards:{},known:[],log:[],picked:[],session:null},words=[],page='home',size=10,query='',theme='',grade='',book='',statusFilter='',limit=40,toastTimer,answer=false,hint=false,start=0,elapsed=0,paused=false,blocked=false
 function note(t){if(modal.open){const el=document.createElement('p');el.textContent=t;modal.append(el);el.scrollIntoView({block:'nearest'});return}$('#note').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#note').textContent='',4200)}
 let savedValue=null
+// Thousands of answers repeat the same field names. Keep the in-memory data
+// and exported backups unchanged. Only compact completed, immutable lessons.
+const packed=new WeakMap()
+function packLesson(l){
+ if(packed.has(l))return packed.get(l)
+ const layouts=[],index=new Map()
+ const events=l.events.map(e=>{
+  const keys=Object.keys(e),signature=JSON.stringify(keys)
+  if(!index.has(signature)){index.set(signature,layouts.length);layouts.push(keys)}
+  return [index.get(signature),...Object.values(e)]
+ })
+ const value={...l,layouts,events}
+ packed.set(l,value)
+ return value
+}
+function encodeLocal(x){
+ return JSON.stringify(x.log.length<20?x:{...x,log:x.log.map(packLesson)})
+}
+function decodeLocal(text){
+ const x=JSON.parse(text)
+ for(const l of x?.log||[]){
+  if(!l.layouts)continue
+  l.events=l.events.map(([index,...values])=>Object.fromEntries(l.layouts[index].map((k,j)=>[k,values[j]])))
+  delete l.layouts
+ }
+ return x
+}
 function save(){
  try{
   if(blocked)throw Error()
   const current=localStorage.getItem(key)??null
   if(current!==savedValue){
-   const newer=JSON.parse(current)
+   const newer=decodeLocal(current)
    if(!valid(newer))throw Error()
    db=newer;syncWords();savedValue=current;modal.close();home()
    note('Прогресс изменился в другой вкладке. Загружена свежая версия.')
    throw new Error('conflict')
   }
-  const value=JSON.stringify(db)
+  const value=encodeLocal(db)
   localStorage.setItem(key,value);savedValue=value
  }catch(err){if(err.message==='conflict')return false;blocked=true;note('Прогресс не сохраняется. Скачай копию в настройках.')}return true}
 function popup(html){modal.innerHTML='<header><b>WordScene</b>'+close+'</header>'+html;if(!modal.open)modal.showModal();modal.scrollTop=0}
@@ -51,25 +78,54 @@ const trail=()=>Object.values(Journey.cards).map(c=>words.find(w=>w.en===c.en))
 const tourIds=r=>trail().filter(w=>r.includes(w.route)).map(w=>w.i)
 const routeArt=['tree','mug','shark','star','train','plum','ball','castle','money','between']
 let stages=new Set()
+const planToday=()=>Model.dailyPlan(db,course)
+const newWords=n=>n+' '+(n%100!==11&&n%10===1?'новое слово':n%100>=12&&n%100<=14?'новых слов':n%10>=2&&n%10<=4?'новых слова':'новых слов')
+function planNote(p){
+ if(p.kind==='review')return p.waiting?'Всего к повторению · '+fmt(p.ids.length+p.waiting)+'. Пройдём по частям.':'Сначала повторим. По ответам подберём новые слова.'
+ return {
+  first:'Слова уже подобраны. Знакомые можно заменить.',
+  grow:'Ты хорошо помнишь прошлые слова. Попробуем больше!',
+  lighter:'Сегодня возьмём поменьше, чтобы было легче.',
+  steady:'Знакомые слова можно заменить прямо в уроке.',
+  short:'Чтобы уложиться по времени, возьмём короткий набор.',
+  tail:'Здесь оставшиеся слова, которые можно взять вместе.',
+  practice:'Сегодня сосредоточимся на повторении. Новые слова подождут до завтра.',
+  time:'Сегодня уже много практики. Продолжим завтра.',
+  covered:'Все слова словаря уже встречались. Знакомые слова можно вернуть в новые через словарь.',
+  reserved:'Оставшиеся слова ждут тебя в ручном подборе.',
+  complete:'Завтра здесь появится новый план.'
+ }[p.reason]
+}
+function startDaily(){
+ if(db.session){modal.close();learn();return}
+ const p=planToday() // The date or the results may have changed since rendering.
+ if(p.kind==='done'){home();return}
+ const review=p.kind==='review'
+ begin(p.ids,review,review,{pace:p.pace,target:p.ids.length})
+}
 function home(){
- const n=due().length,s=db.session,total=Object.keys(db.cards).length
+ const n=due().length,s=db.session,p=s?null:planToday()
  const row=(a,i,title,sub)=>btn(a,'<i>'+ic(i)+'</i><span>'+title+'<small>'+sub+'</small></span>'+ic('go'),'row')
  const pending=!!db.draft?.ids.length
- const next=total?Math.min(...Object.values(db.cards).map(x=>x.due)):null
- const label=s?phaseName(s):n?'Повторение':pending?'Твой набор':'Новые слова'
- const sub=s?fmt(s.ids.length)+' · '+Math.floor(progressOf(s)*100)+'% пройдено':n?fmt(n)+' на сегодня':pending?'Выбрано '+db.draft.ids.length+' из '+db.draft.size:'Начни с 10 слов'
- const action=s?'resume':n?'review':pending?'draft':'choose'
- const cta=s||!n&&pending?'Продолжить':n?'Повторить':'Начать'
- const secondary=s?'':n?row(pending?'draft':'choose','star',pending?'Продолжить подбор':'Новые слова',pending?fmt(db.draft.ids.length)+' уже в наборе':'Выбери от 5 до 100 слов'):''
+ const done=p?.kind==='done',review=p?.kind==='review'
+ const label=s?phaseName(s):done?'На сегодня всё!':'План на день'
+ const sub=s?fmt(s.ids.length)+' · '+Math.floor(progressOf(s)*100)+'% пройдено':
+  done?(n?'На повторение · '+n:p.reason==='covered'?'Новых слов нет':'До завтра!'):
+  review?'Повторить '+fmt(p.ids.length):newWords(p.ids.length)
+ const action=s?'resume':done?'stats':'daily'
+ const cta=s?'Продолжить':done?'Мой прогресс':'Начать занятие'
+ const noteText=s?(n&&!s.review?'После урока вернись к повторению.':'Место сохранено. Продолжим с той же карточки.'):planNote(p)
  show('home',head('<img src="fox.svg" alt="">WordScene')+
- '<section class="hero"><div><h2>'+label+'</h2><p>'+sub+'</p>'+btn(action,cta+ic('go'),'primary')+'</div></section>'+
- '<div class="section"><h2>Мои занятия</h2>'+btn('how','Как учить?','link')+'</div>'+
- secondary+(db.dictation?row('continueSpell','list','Продолжить диктант','Готово '+db.dictation.index+' из '+db.dictation.ids.length):'')+(db.picked.length?row('pickedListHome','check','Моя подборка',fmt(db.picked.length)+' · учить или писать'):'')+
- row('paste','list','Домашнее задание','Вставь список из учебника')+
- (n&&s?'<div class="reminder">'+ic('again')+'<span>После занятия проверь, что пора повторить.</span></div>':
- !n?'<div class="reminder">'+ic('again')+'<span>'+(next?'Повторение · '+date(next):'После урока здесь появится повторение')+'</span></div>':'')+
- '<div class="section"><h2>Мой прогресс</h2>'+btn('stats','Подробнее '+ic('go'),'link')+'</div>'+metrics()+
- (blocked?'<p role="alert">Сейчас прогресс не сохраняется. Проверь настройки браузера.</p>':''))
+  '<section class="hero"><div><h2>'+label+'</h2><p>'+sub+'</p>'+btn(action,cta+ic('go'),'primary')+'</div></section>'+
+  '<div class="reminder planNote">'+ic(review?'again':done?'check':'star')+'<span>'+noteText+'</span></div>'+
+  '<div class="section"><h2>Мои занятия</h2>'+btn('how','Как учить?','link')+'</div>'+
+  (done&&n?row('review','again','Повторить ещё',fmt(Math.min(n,25))+' по желанию'):'')+
+  (!s?row(pending?'draft':'choose','list',pending?'Продолжить подбор':'Выбрать самому',pending?fmt(db.draft.ids.length)+' уже в наборе':'От 5 до 100 слов'):'')+
+  (db.dictation?row('continueSpell','list','Продолжить диктант','Готово '+db.dictation.index+' из '+db.dictation.ids.length):'')+
+  (db.picked.length?row('pickedListHome','check','Моя подборка',fmt(db.picked.length)+' · учить или писать'):'')+
+  row('paste','list','Домашнее задание','Вставь список из учебника')+
+  '<div class="section"><h2>Мой прогресс</h2>'+btn('stats','Подробнее '+ic('go'),'link')+'</div>'+metrics()+
+  (blocked?'<p role="alert">Сейчас прогресс не сохраняется. Проверь настройки браузера.</p>':''))
 }
 
 function tour(){
@@ -83,12 +139,12 @@ function tour(){
 }
 function how(){
  const w=words.find(w=>w.en==='mug')
- popup('<h2>Как учить слова</h2><p>Выбери незнакомые слова. Послушай каждое и повтори вслух. Затем представь картинку.</p>'+
+ popup('<h2>Как учить слова</h2><p>Нажми «Начать занятие». Если пора повторить слова, начнём с них. Новые подберём по твоим ответам. Знакомое слово можно заменить. Послушай каждое новое слово и повтори вслух.</p>'+
  '<div class="center"><div class="sayline"><h3>mug · кружка</h3>'+audio(w.i)+'</div>'+illustration(w)+'</div>'+
  '<p>Маг сидит в кружке. «Маг» помогает вспомнить сцену. Английское слово произноси так, как слышишь в записи.</p>'+
  '<p>Увидишь «кружка» — скажи mug вслух. Если сомневаешься, сверь ответ. С подсказкой ответ не считается самостоятельным.</p>'+
  '<ol class="guide"><li>Учи по несколько слов и проверяй себя в обе стороны.</li><li>Вспомни те же слова ещё раз, уже без вариантов.</li><li>В финале все слова перемешаются. Потом отдельно потренируешь трудные.</li></ol>'+
- '<p>Завтра зайди на главную и нажми «Повторить». Приложение не записывает голос, устные ответы проверяешь ты.</p>'+btn('close','Понятно','primary wide'))
+ '<p>Завтра снова нажми «Начать занятие». Отмечай «Верно», только если ответ совпал. Приложение не записывает голос.</p>'+btn('close','Понятно','primary wide'))
 }
 function choose(){
  if(![5,10,15,25,50,75,100].includes(size))size=10
@@ -148,15 +204,28 @@ function pauseFirst(){
  popup('<h2>Есть занятие на паузе</h2><p>Продолжи его или заверши без записи результата. Выбор в словаре сохранится.</p>'+btn('resume','Продолжить','primary wide')+btn('drop','Удалить незавершённое занятие','soft wide'))
  return true
 }
-function begin(ids,review=false,scheduled=false){
+function begin(ids,review=false,scheduled=false,daily=null){
  if(pauseFirst())return
  if(!ids.length)return note('Выбери хотя бы одно слово')
  ids=[...new Set(ids)].slice(0,100)
  db.session=Model.begin(ids,review,scheduled?db.cards:null)
+ if(daily)db.session.daily=daily
+ if(scheduled)db.session.scheduled=true
  if(db.draft)db.draft.ids=db.draft.ids.filter(i=>!ids.includes(i))
  if(db.draft&&!db.draft.ids.length)delete db.draft
- db.picked=db.picked.filter(i=>!ids.includes(i));db.known=db.known.filter(i=>!ids.includes(i))
+ if(!daily&&!scheduled)db.picked=db.picked.filter(i=>!ids.includes(i))
+ db.known=db.known.filter(i=>!ids.includes(i))
  modal.close();if(save())learn()
+}
+function replaceKnown(){
+ const s=db.session
+ if(!s?.daily||s.review||s.queue[0]?.d!==2)return
+ const old=s.queue[0].id
+ const [next]=Model.nextWords(db,course,1,s.ids)
+ if(!Model.exchange(s,next))return
+ db.known.push(old)
+ if(!s.ids.length)db.session=null
+ if(save())db.session?learn():home()
 }
 const audio=i=>btn('say:'+i,ic('sound'),'icon audio','Послушать слово')
 function highlightedStory(w){
@@ -238,7 +307,9 @@ function learn(){
  if(study){
   $('#reveal').innerHTML='<h3>'+h(w.ru)+'</h3>'+picture(w)
   const more=s.queue[1]?.d===2
-  $('#controls').innerHTML='<p class="center">Повтори вслух и представь сцену</p>'+btn('next',(more?'Дальше':'Проверить себя')+ic('go'),'primary wide')
+  $('#controls').innerHTML='<p class="center">Повтори вслух и представь сцену</p>'+
+   (s.daily?'<div class="pair">'+btn('known','Уже знаю','soft compare')+btn('next',(more?'Дальше':'К проверке')+ic('go'),'primary')+'</div>':
+    btn('next',(more?'Дальше':'Проверить себя')+ic('go'),'primary wide'))
  }else if(recognition){
   if(!item.options)item.options=Model.alternatives(id,s.group||s.ids,words)
   $('#reveal').innerHTML='<div class="answers">'+item.options.map((i,k)=>btn('answer:'+i,'<span>'+(k+1)+'</span>'+h(words[i].ru),'option')).join('')+'</div>'
@@ -293,7 +364,7 @@ function pauseLesson(){
   const label=s.review?'Повторение · '+fmt(s.ids.length):'Посмотрели '+n+' из '+s.ids.length
   popup('<h2>Пауза</h2><p>'+label+' · '+phaseName(s).toLowerCase()+'</p><p>Продолжишь с этого места.</p>'+
     btn('resume','Продолжить','primary wide')+btn('home','На главную','soft wide')+
-    (canTrim?btn('partial','Оставить в уроке '+fmt(n),'link wide')+'<small>Закончим все круги для этих слов. Остальные вернутся в подборку.</small>':''))
+    (canTrim?btn('partial','Оставить в уроке '+fmt(n),'link wide')+'<small>Закончим все круги для этих слов. Остальные '+(s.daily?'оставим на другой день.':'вернутся в подборку.')+'</small>':''))
   return
  }
 
@@ -308,10 +379,10 @@ function pauseLesson(){
 function partial(){
  if(db.session.edition===40){
   const s=db.session
-  if(new Set([...s.left,...db.picked]).size>100)return note('В подборке нет места. Сохрани урок на паузе.')
+  if(!s.daily&&new Set([...s.left,...db.picked]).size>100)return note('В подборке нет места. Сохрани урок на паузе.')
   const rest=Model.finishSelection(s)
   if(!rest.length)return
-  db.picked=[...new Set([...rest,...db.picked])]
+  if(!s.daily)db.picked=[...new Set([...rest,...db.picked])]
   modal.close();if(save())learn()
   return
  }
@@ -341,6 +412,15 @@ function scoreLine(title,events){
  const value=eligible.length?eligible.filter(e=>e.ok&&!e.hint).length+' из '+eligible.length:'—'
  return events.length?'<div class="scoreline"><span>'+title+'</span><b>'+value+'</b></div>':''
 }
+function nextStep(s){
+ const back=btn('home','На главную','primary wide')
+ if(!s.daily)return back
+ const p=planToday()
+ if(p.kind==='done')return '<p class="center">'+planNote(p)+'</p>'+back
+ const text=p.kind==='review'?'Повторить ещё · '+p.ids.length:'Учить '+newWords(p.ids.length)
+ return '<div class="reminder">'+ic(p.kind==='review'?'again':'star')+'<span>'+planNote(p)+'</span></div>'+
+  btn('daily',text+ic('go'),'primary wide')+btn('home','На главную','link wide')
+}
 function result40(s){
  const results=s.ids.map(id=>[Model.measured(s,id,0),Model.measured(s,id,1)])
  const en=results.map(pair=>pair[0]).filter(Boolean)
@@ -364,8 +444,8 @@ function result40(s){
   (missed.length?'<details><summary>Потренировали ещё · '+missed.length+'</summary><p>'+wordsLine(missed)+'</p>'+
    '<p>Исправления не меняют результат проверки.</p></details>':'')+
   (remaining.length?'<p><b>Ещё трудно · '+remaining.length+'</b><br>'+wordsLine(remaining)+'</p>':missed.length?'<p>Все трудные слова получились при повторе.</p>':'')+
-  '<p>Ближайшее повторение — '+date(next)+'</p></section>'+
-  btn('home','На главную','primary wide')+btn('spell','Диктант по этому набору','soft wide')+btn('stats','Мой прогресс','link wide'))
+  '<p>Следующее повторение из этого набора — '+date(next)+'</p></section>'+
+  nextStep(s)+btn('spell','Диктант по этому набору','soft wide')+btn('stats','Мой прогресс','link wide'))
 }
 function summary(s){
  Model.finish(db,s);if(!save())return
@@ -509,18 +589,7 @@ function metrics(){
  const metric=(n,t)=>'<div><strong>'+n+'</strong><small>'+t+'</small></div>'
  return '<section class="metrics">'+metric(cards.length,'в работе')+metric(cards.filter(c=>c.step>=3).length,'закреплено')+metric(due().length,'повторить')+'</section>'
 }
-function firstRecall(delay){
- const seen=new Set(),out=[]
- for(const log of db.log)for(const e of log.events){
-  if(e.bridge||e.day-db.cards[e.id].start!==delay||seen.has(e.id))continue
-  // Studying the answer before recall is not a delayed test.
-  if(delay>0&&e.d===2)seen.add(e.id)
-  if(e.d!==0)continue
-  seen.add(e.id)
-  if(!e.initialShown)out.push({...e,ok:e.ok&&!e.hint})
- }
- return out
-}
+const firstRecall=delay=>Model.firstRecall(db,delay)
 // Day 0 first try and end-of-lesson recall are different observations.
 // Link delayed scores to the actual newcomers, even after another set or a dictation.
 function lastSet(){
@@ -550,6 +619,21 @@ function lastSet(){
   row('Финал',en)+next(1)+next(7)+next(30)+speed+
   '<details><summary>Слова набора</summary><p>'+ids.map(id=>h(words[id].en)).join(', ')+'</p></details></section>'
 }
+function courseProgress(){
+ const total=catalogue.length
+ const studied=catalogue.filter(w=>db.cards[w.i]).length
+ const known=new Set(db.known.filter(i=>i<total&&!db.cards[i])).size
+ const left=total-studied-known
+ const next=Object.values(db.cards).reduce((min,c)=>Math.min(c.due,min),Infinity)
+ const text=next===Infinity?'':next<=day()?'Есть слова на повторение.':'Ближайшее повторение — '+date(next)+'.'
+ return '<section class="box course"><h2>Словарь · '+fmt(total)+'</h2>'+
+  '<p>В работе · '+studied+'<br>Уже знаю · '+known+'</p>'+
+  '<progress aria-label="Слов встретилось" value="'+(studied+known)+'" max="'+total+'"></progress>'+
+  '<p>Осталось открыть · '+left+'</p><small>'+text+'</small>'+
+  '<details><summary>Как меняется план</summary><p>Знакомые слова считаем отдельно. Свои слова из домашних заданий идут в общую статистику.</p>'+
+  '<p>Начинаем с 10 новых слов. Чтобы взять больше, нужно пройти два полных набора подряд. В каждом назови по-английски без помощи хотя бы 95% слов в финале и 80% на следующий день. Чтобы перейти к 25 словам и дальше, вспомни ещё и через неделю хотя бы 70% слов из набора текущего размера.</p>'+
+  '<p>Если ошибок много, новых слов будет меньше. Сначала идёт повторение. Ориентир на день — '+(db.minutes||20)+' мин. Его можно изменить в настройках. Таймера нет.</p></details></section>'
+}
 function stats(){
  const events=db.log.flatMap(x=>x.events),answers=events.filter(e=>e.d!==2&&!e.bridge)
  const line=(t,n)=>'<div class="scoreline"><span>'+t+'</span><b>'+n+'</b></div>'
@@ -566,14 +650,21 @@ function stats(){
  const writing=db.writing||[]
  const recent=db.log[db.log.length-1]
  const ratio=a=>a.length?a.filter(e=>e.ok&&!e.hint).length+' из '+a.length:'—'
- const main=recent?'<section class="box"><h2>Вспоминаю без подсказки</h2><p>Сколько слов получилось назвать по-английски с первой попытки.</p>'+rows+'<details><summary>Как считаем</summary><p>Берём первый ответ по твоей отметке в день знакомства и в указанные дни после него. С подсказкой ответ не засчитывается. Пропущенные дни и задания с открытой первой буквой исключены. Если в этот день ты сначала заново учил слово, его проверка не входит в результат повторения.</p></details></section>':'<section class="box"><h2>Первый результат</h2><p>После занятия здесь будет видно, сколько английских слов удалось вспомнить без помощи. Завтра сравним результат.</p>'+btn('choose','Выбрать слова','primary wide')+'</section>'
- show('stats',head('Мой прогресс')+metrics()+'<p class="definition">Слово закреплено после трёх успешных повторений подряд в обе стороны.</p>'+lastSet()+main+
+ const main=recent?'<section class="box"><h2>Вспоминаю без подсказки</h2><p>Сколько слов получилось назвать по-английски с первой попытки.</p>'+rows+'<details><summary>Как считаем</summary><p>Берём первый ответ по твоей отметке в день знакомства и в указанные дни после него. С подсказкой ответ не засчитывается. Пропущенные дни и задания с открытой первой буквой исключены. Если в этот день ты сначала заново учил слово, его проверка не входит в результат повторения.</p></details></section>':'<section class="box"><h2>Первый результат</h2><p>После занятия здесь будет видно, сколько английских слов удалось вспомнить без помощи. Завтра сравним результат.</p>'+btn(db.session?'resume':'daily',db.session?'Продолжить':'Начать занятие','primary wide')+'</section>'
+ show('stats',head('Мой прогресс')+metrics()+'<p class="definition">Слово закреплено после трёх успешных повторений подряд в обе стороны.</p>'+courseProgress()+lastSet()+main+
  (missed.size?'<section class="box"><h2>Пока трудно</h2><p>На последней проверке понадобилась помощь или в ответе была ошибка.</p><div class="hard">'+[...missed].slice(-8).map(i=>btn('detail:'+i,h(words[i].en),'soft')).join('')+'</div></section>':'')+
  (recent?'<section class="box"><h2>Последнее занятие</h2>'+line('Проверено',fmt(new Set(recent.events.map(x=>x.id)).size))+line('Первая попытка',ratio(independent(recent)))+line('Время',duration(recent.events))+btn('spell','Диктант по этим словам','soft wide')+'</section>':'')+
  (writing.length||recent?'<details class="box"><summary>Все занятия</summary>'+line('Занятий',db.log.length)+line('Время',duration(events))+line('Выбор перевода',ratio(answers.filter(x=>x.mode==='choice')))+line('Написано верно',ratio(writing))+line('Уже знаю',db.known.length)+btn('export','Скачать отчёт','link wide')+'</details>':''))
 }
 function settings(){
- popup('<h2>Настройки</h2><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для работы без сети нужен английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Убирает выбор перевода из первого круга. Во втором круге, в финале и на повторении ответ всегда устный. Микрофон не используется.</p><h3>Мои данные</h3><p>Прогресс и свои слова хранятся в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Класс и подборки Spotlight помогают искать слова. Состав учебников может отличаться.</p><small>WordScene 4.0 · '+catalogue.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники и лицензии</a></p>')
+ popup('<h2>Настройки</h2><label for="minutes">План на день</label><select id="minutes">'+
+  Model.minutes.map(m=>'<option value="'+m+'" '+(m===(db.minutes||20)?'selected':'')+'>'+m+' минут</option>').join('')+
+  '</select><p>По времени прошлых ответов подберём объём. Это ориентир, урок не прервётся.</p><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для работы без сети нужен английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Убирает выбор перевода из первого круга. Во втором круге, в финале и на повторении ответ всегда устный. Микрофон не используется.</p><h3>Мои данные</h3><p>Прогресс и свои слова хранятся в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Класс и подборки Spotlight помогают искать слова. Состав учебников может отличаться.</p><small>WordScene 4.0 · '+catalogue.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники и лицензии</a></p>')
+ $('#minutes').onchange=e=>{
+  db.minutes=Number(e.target.value)
+  if(save()&&page==='home')home()
+  else if(page==='stats')stats()
+ }
  $('#oral').onchange=e=>{db.oral=e.target.checked;save()}
  $('#auto').onchange=e=>{db.auto=e.target.checked;save()}
  $('#file').onchange=async e=>{
@@ -598,12 +689,15 @@ function validFlow(s,id){
 }
 function valid(x){
  if(!x||x.custom!==undefined&&(!Array.isArray(x.custom)||!x.custom.every(personalWord)))return false
+ const planOK=l=>l.daily===undefined||l.edition===40&&l.daily&&Model.paces.includes(l.daily.pace)&&
+  Number.isInteger(l.daily.target)&&l.daily.target>=1&&l.daily.target<=100
+ if(x.minutes!==undefined&&!Model.minutes.includes(x.minutes))return false
  const id=n=>Number.isInteger(n)&&n>=0&&n<catalogue.length+(x.custom?.length||0),ids=a=>Array.isArray(a)&&a.every(id)
  if(x.draft&&(!Number.isInteger(x.draft.size)||x.draft.size<1||x.draft.size>100||(x.draft.pool&&!ids(x.draft.pool))||!ids(x.draft.ids)||x.draft.ids.length>x.draft.size))return false
  const t=x.dictation
  if(t&&(!ids(t.ids)||!t.ids.length||t.ids.length>100||!ids(t.missed)||!Number.isInteger(t.index)||t.index<0||t.index>t.ids.length||t.missed.length>t.index||!t.missed.every(i=>t.ids.includes(i))))return false
  const ev=e=>id(e.id)&&[0,1,2].includes(e.d)
- const log=l=>Array.isArray(l.events)&&l.events.every(e=>ev(e)&&Number.isFinite(e.ms)&&Number.isInteger(e.day))
+ const log=l=>planOK(l)&&Array.isArray(l.events)&&l.events.every(e=>ev(e)&&Number.isFinite(e.ms)&&Number.isInteger(e.day))
  const s=x?.session
  const track=v=>v&&Number.isInteger(v.due)&&Number.isInteger(v.step)&&v.step>=0&&v.step<=5
  return x?.v===1&&(!x.writing||Array.isArray(x.writing)&&x.writing.every(a=>id(a.id)&&typeof a.ok==='boolean'))&&typeof x.auto==='boolean'&&ids(x.known)&&ids(x.picked)&&x.cards&&Object.entries(x.cards).every(([i,v])=>(!v.tracks||Array.isArray(v.tracks)&&v.tracks.length===2&&v.tracks.every(track))&&id(+i)&&String(+i)===i&&Number.isInteger(v.start)&&Number.isInteger(v.due)&&[0,1,2,3,4,5].includes(v.step))&&Array.isArray(x.log)&&x.log.every(l=>log(l)&&l.events.every(e=>x.cards[e.id])&&(!l.added||ids(l.added))&&(!l.remaining||ids(l.remaining)))&&(!s||((s.edition!==40||validFlow(s,id))&&ids(s.ids)&&ids(s.left)&&(!s.group||ids(s.group))&&(!s.round||Number.isInteger(s.round))&&s.ids.length>0&&s.ids.length<=100&&Array.isArray(s.queue)&&s.queue.length&&s.queue.every(ev)&&s.hits&&s.tries&&log(s)))
@@ -642,6 +736,8 @@ document.addEventListener('click',e=>{
  case 'spellNext':case 'continueSpell':spell();break
  case 'pickedSpell':spellStart(db.picked);break
  case 'retrySpell':spellStart(spellErrors);break
+ case 'daily':startDaily();break
+ case 'known':replaceKnown();break
  case 'choose':if(!pauseFirst())choose();break
  case 'size':size=i;choose();break
  case 'screen':startPicking();break
@@ -650,7 +746,7 @@ document.addEventListener('click',e=>{
  case 'add':pickNew(false);break
  case 'skip':pickNew(true);break
  case 'early':begin(chosen);break
- case 'review':begin(due().slice(0,100),true,true);break
+ case 'review':begin(due().slice(0,25),true,true);break
  case 'say':speak(i);break
  case 'gap':if(db.session?.queue[0]?.gap){delete db.session.queue[0].gap;if(save())learn()}break
  case 'recallOK':{
@@ -691,7 +787,7 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden){clearFeedback();elapsed+=performance.now()-start;paused=true}
  else if(paused){start=performance.now();paused=false}
 })
-let catalogue=[]
+let catalogue=[],course=[]
 function syncWords(){
  // Built-in IDs 0...1499 are immutable. Custom IDs follow this fixed block.
  words=catalogue.concat((db.custom||[]).map(({en,ru,tip},i)=>({
@@ -720,12 +816,12 @@ function prepare(base,extra){
 }
 async function init(){
  const [base,extra]=window.embedded||await Promise.all([fetch('words.json').then(r=>r.json()),fetch('school.txt').then(r=>r.text())])
- catalogue=prepare(base,extra);syncWords()
+ catalogue=prepare(base,extra);course=Model.course(catalogue);syncWords()
  window.WordSceneCatalog={words:base.words}
  window.dispatchEvent(new Event('wordscene-catalog-ready'))
  try{
   const v=localStorage.getItem(key);savedValue=v??null
-  if(v){const x=JSON.parse(v);if(!valid(x))throw Error();db=x;syncWords()}
+  if(v){const x=decodeLocal(v);if(!valid(x))throw Error();db=x;syncWords()}
  }catch{blocked=true;note('Прогресс недоступен. Проверь настройки хранилища.')}
  home()
  if('serviceWorker' in navigator&&location.protocol!=='file:'){

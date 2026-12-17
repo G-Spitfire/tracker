@@ -230,3 +230,11 @@ progress::-moz-progress-bar{background:var(--accent)}
 @media(max-height:735px){.lesson .study .drawing{width:min(100%,24vh,162px)}.lesson .study .story{line-height:1.3}}
 @media(max-width:375px){.lesson header small{max-width:37%;font-size:.8rem}.lesson header b{font-size:.91rem}.lesson .study>small{font-size:.9rem}.hero h2{font-size:1.55rem}}
 @media(max-width:350px){.lesson header{flex-wrap:wrap}.lesson header small{max-width:35%}#controls .pair button{font-size:.93rem;padding-inline:5px}}
+
+.hero .primary{width:max-content;max-width:calc(100vw - 64px)}
+.planNote{margin:6px 0 0;align-items:flex-start;line-height:1.4}
+.planNote svg{margin-top:1px}
+.course{margin-top:16px}
+.course progress{height:10px}
+#minutes+p{margin:10px 0;font-size:.92rem}
+@media(max-width:410px){.hero .primary svg{display:none}.hero .primary{padding-inline:13px}}

@@ -539,3 +539,184 @@ const topics={
 }
 for(const names of Object.values(topics))for(const word of names)assert(words.some(w=>w.en===word),word)
 console.log('PASS school reference lists')
+
+// Today's route, as used from the home screen. Keep the two manual selections
+// separate from each other and from the automatically chosen new words.
+clean()
+assert(nodes['#root'].innerHTML.includes('Начать занятие'))
+assert.equal(run('course.length'),1500)
+assert.equal(run('new Set(course.map(w=>w.i)).size'),1500)
+assert.equal(run('planToday().ids.length'),10)
+run('db.picked=[0];db.draft={size:10,ids:[16]};db.known=[98];save();home()')
+const initialDaily=Array.from(run('planToday().ids'))
+assert(!initialDaily.some(i=>[0,16,98].includes(i)))
+click('daily')
+assert.deepEqual(Array.from(run('db.session.ids')),initialDaily)
+const firstNew=initialDaily[0]
+click('known')
+assert(run('db.session.ids.length===10&&db.session.daily.pace===10&&valid(db)'))
+assert(run('db.known.includes('+firstNew+')&&!db.session.queue.some(q=>q.id==='+firstNew+')'))
+const replacement=run('db.session.queue[0].id')
+assert(!initialDaily.includes(replacement))
+click('next');click('pause');click('home')
+const savedDaily=run('JSON.stringify(db.session)')
+run('db=decodeLocal(localStorage.getItem(key));syncWords();home()')
+click('daily');assert.equal(run('JSON.stringify(db.session)'),savedDaily)
+function finishUI(){
+ for(let i=0;run('db.session');i++){
+  assert(i<250)
+  const q=run('db.session.queue[0]')
+  if(q.gap){click('gap');continue}
+  if(q.d===2)click('next')
+  else if(q.options){click('answer:'+q.id);click('correctNext')}
+  else{click('reveal');click('yes')}
+ }
+}
+finishUI()
+assert(run('db.log[0].events.filter(e=>e.id==='+replacement+'&&e.d!==2).length===6'))
+assert(run('!db.cards['+firstNew+']&&db.known.length===2&&db.picked[0]===0&&db.draft.ids[0]===16'))
+assert.equal(run('planToday().kind'),'done')
+click('daily');assert(!run('db.session'))
+click('stats');assert(nodes['#root'].innerHTML.includes('Осталось открыть · 1488'))
+click('home');click('settings');nodes['#minutes'].onchange({target:{value:'30'}});click('close')
+assert(run('db.minutes===30&&valid(db)&&!valid({...db,minutes:0})'))
+// Cross a local midnight, with the old lesson still in storage.
+run(`for(const c of Object.values(db.cards)){c.due--;c.start--;for(const x of c.tracks)x.due--}
+ db.log[0].day--;for(const e of db.log[0].events)e.day--
+ save();home()`)
+click('daily')
+assert(run("db.session.review&&db.session.scheduled&&db.session.queue.every(q=>q.d!==2)"))
+finishUI()
+assert(nodes['#root'].innerHTML.includes('Учить 10 новых слов'))
+click('daily');assert(run('!db.session.review&&db.session.ids.every(i=>!db.cards[i])'))
+for(let i=0;i<5;i++)click('next')
+click('pause');click('partial');finishUI()
+assert(run("db.log.at(-1).added.length===5&&db.picked.length===1&&planToday().kind==='done'"))
+assert.equal(run('Model.dailyPlan(db,course,day()+1).pace'),5)
+console.log('PASS daily home, replacement, manual sets, resume, next day, time setting and partial day')
+
+// Exchanging all or part of the last available group cannot create phantom cards.
+for(const total of [1,2,5,6,10,15,25])for(const keep of [0,1,2,4,5,6,total-1]){
+ const lesson=M.begin(Array.from({length:total},(_,i)=>i))
+ lesson.daily={pace:25,target:total}
+ while(lesson.queue.length){
+  const q=lesson.queue[0]
+  if(q.d===2&&q.id>=keep)assert(M.exchange(lesson))
+  else M.act(lesson,true,500,false,100)
+ }
+ assert.equal(lesson.ids.length,Math.min(keep,total))
+ assert.equal(lesson.events.length,lesson.ids.length*7)
+ assert(lesson.events.every(e=>lesson.ids.includes(e.id)))
+}
+clean()
+run('db.known=course.slice(1).map(w=>w.i);save();home()')
+click('daily');click('known')
+assert(run("!db.session&&db.known.length===1500&&!db.log.length&&planToday().reason==='covered'&&valid(db)"))
+console.log('PASS end of course, including the last known word')
+
+const ordered=run('course')
+const profile=()=>({v:1,auto:false,log:[],cards:{},known:[],picked:[],session:null})
+const plan=(db,t)=>M.dailyPlan(db,ordered,t)
+function doBlock(db,t,options={}){
+ const p=plan(db,t)
+ assert.notEqual(p.kind,'done')
+ const review=p.kind==='review'
+ const s=M.begin(p.ids,review,review?db.cards:null,t)
+ s.daily={pace:p.pace,target:p.ids.length}
+ if(review)s.scheduled=true
+ while(s.queue.length){
+  const q=s.queue[0]
+  const test=q.d===0&&q.pass===(review?1:3)
+  const useHint=test&&p.ids.indexOf(q.id)<(options.hints||0)
+  M.act(s,true,options.ms||2000,useHint,t)
+  if(q.d!==2)s.events.at(-1).recallMs=950
+ }
+ M.finish(db,s,t)
+ return s
+}
+for(const [hints,expected] of [[0,10],[2,10],[3,5],[5,0]]){
+ const db=profile()
+ doBlock(db,100)
+ assert.equal(plan(db,101).kind,'review')
+ doBlock(db,101,{hints})
+ assert.equal(plan(db,101).ids.length,expected)
+ if(!expected)assert.equal(plan(db,101).reason,'practice')
+}
+for(const scenario of ['normal','missed','hint','partial test']){
+ const db=profile()
+ doBlock(db,100,{hints:scenario==='hint'?1:0})
+ const t=scenario==='missed'?102:101
+ doBlock(db,t)
+ if(scenario==='partial test')db.log.at(-1).events.find(e=>e.d===0).initialShown=true
+ doBlock(db,t)
+ doBlock(db,t+1)
+ assert.equal(plan(db,t+1).ids.length,scenario==='normal'?15:10,scenario)
+}
+{
+ const db=profile()
+ db.minutes=10
+ doBlock(db,100)
+ doBlock(db,101,{ms:30000})
+ assert.equal(plan(db,101).reason,'time')
+ db.minutes=30
+ assert.equal(plan(db,101).kind,'new')
+ db.picked=ordered.slice(10,110).map(w=>w.i)
+ assert(!plan(db,101).ids.some(id=>db.picked.includes(id)))
+}
+{
+ const db=profile()
+ db.minutes=10
+ doBlock(db,100,{ms:30000})
+ doBlock(db,101,{ms:30000})
+ assert.equal(plan(db,101).reason,'time')
+ assert.equal(plan(db,102).kind,'new')
+ assert(plan(db,102).ids.length>0&&plan(db,102).ids.length<5)
+}
+{
+ const db=profile()
+ for(let i=0;i<58;i++)db.cards[i]={due:100-i,start:1,step:1,tracks:[{due:100-i,step:1},{due:110,step:1}]}
+ for(const n of [25,25,8]){
+  const p=plan(db,100)
+  assert.equal(p.ids.length,n);assert.equal(p.kind,'review')
+  assert.equal(p.ids[0],n===8?7:db.log.length?32:57)
+  assert(doBlock(db,100).events.every(e=>e.d===0))
+ }
+ assert.equal(plan(db,100).kind,'new')
+}
+console.log('PASS first answers before corrections, incomplete days, slow responses and 58 overdue one-way reviews')
+
+// A full simulation with a larger time allowance tests all automatic steps.
+// Days in this synthetic schedule must not be presented as a learning guarantee.
+{
+ const db=profile(),steps=new Set(),introduced=new Set()
+ db.minutes=60
+ for(let t=100;t<180;t++){
+  let newToday=false
+  for(let turn=0;plan(db,t).kind!=='done';turn++){
+   assert(turn<40)
+   const p=plan(db,t)
+   if(p.kind==='review'){
+    assert(p.ids.length<=25&&p.ids.every(i=>db.cards[i].due<=t))
+   }else{
+    assert(!newToday&&!Object.values(db.cards).some(c=>c.due<=t))
+    const cues=p.ids.map(i=>ordered.find(w=>w.i===i).cue?.toLowerCase().trim()).filter(Boolean)
+    assert.equal(new Set(cues).size,cues.length)
+    for(const i of p.ids){assert(!introduced.has(i));introduced.add(i)}
+    newToday=true;steps.add(p.pace)
+    if(t<109)assert(p.pace<=15)
+    if(t<116)assert(p.pace<=25)
+    if(t<123)assert(p.pace<=50)
+    if(t<130)assert(p.pace<=75)
+   }
+   doBlock(db,t)
+  }
+ }
+ assert.equal(introduced.size,1500)
+ assert.deepEqual([...steps],[10,15,25,50,75,100])
+ assert(Object.values(db.cards).every(c=>c.step>=3))
+ ctx.courseData=db
+ assert(run('valid(decodeLocal(encodeLocal(courseData)))'))
+ assert(run('JSON.stringify(courseData)===JSON.stringify(decodeLocal(encodeLocal(courseData)))'))
+ assert(run('encodeLocal(courseData).length<JSON.stringify(courseData).length*.65'))
+}
+console.log('PASS full 1,500-word route, all six growth levels, delayed reviews and lossless local history')

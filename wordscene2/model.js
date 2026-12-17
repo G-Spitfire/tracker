@@ -148,6 +148,31 @@ function finishSelection(s){
  pair(s,s.group,2)
  return rest
 }
+// A card can be exchanged only before its first study event. It has no answers
+// yet, so the replacement inherits exactly the same six required questions.
+function exchange(s,id){
+ const current=s.queue[0]
+ if(!s.daily||s.review||current?.d!==2||s.ids.includes(id))return false
+ const old=current.id
+ if(id!=null){
+  s.ids[s.ids.indexOf(old)]=id
+  s.group[s.group.indexOf(old)]=id
+  for(const q of s.queue)if(q.id===old)q.id=id
+ }else{
+  // End of the course. Removing a card can leave a one-word exercise.
+  s.ids=s.ids.filter(i=>i!==old)
+  s.group=s.group.filter(i=>i!==old)
+  s.queue=s.queue.filter(q=>q.id!==old)
+  s.total=7*s.ids.length
+  let prev=last(s.events)?.id
+  for(const q of s.queue){
+   if(q.id===prev)q.gap=true
+   prev=q.id
+  }
+  if(s.ids.length&&!s.queue.length)nextPhase(s)
+ }
+ return true
+}
 function wrong(s,pass){
  const seen=new Set()
  return s.events.filter(e=>e.pass===pass&&e.d!==2&&!e.ok&&!seen.has(e.id)&&seen.add(e.id)).map(e=>e.id)
@@ -350,9 +375,134 @@ function finish(db,s,t=day()){
   r.pass=attempts.length>0&&attempts.every(Boolean)
   db.cards[id]=r
  }
- db.log.push({day:t,review:s.review,events:s.events,edition:s.edition||21,...(s.edition===40?{remaining:s.remaining||[],extra:s.extra,added}:{} )})
+ db.log.push({day:t,review:s.review,events:s.events,edition:s.edition||21,
+  ...(s.edition===40?{remaining:s.remaining||[],extra:s.extra,added}:{}),
+  ...(s.daily?{daily:s.daily}:{}),...(s.scheduled?{scheduled:true}:{})})
  db.session=null
 }
-return {catalog,day,begin,act,finish,mix,alternatives,finishSelection,measured,wrong}
+// One measurement rule for both the progress screen and the daily planner.
+function firstRecall(db,delay){
+ const seen=new Set(),out=[]
+ for(const log of db.log)for(const e of log.events){
+  if(e.bridge||e.day-db.cards[e.id].start!==delay||seen.has(e.id))continue
+  if(delay>0&&e.d===2)seen.add(e.id)
+  if(e.d!==0)continue
+  seen.add(e.id)
+  if(!e.initialShown)out.push({...e,ok:e.ok&&!e.hint})
+ }
+ return out
+}
+
+// Keep a stable order across reloads. Start with a mix of sound cues, actions
+// and spatial relations. Then alternate topics within each school level.
+function course(catalogue){
+ const start=['mug','frog','run','red','key','meat','tree','smile','pen','under']
+ const byName=new Map(catalogue.map(w=>[w.en,w]))
+ const ordered=start.map(en=>byName.get(en)).filter(Boolean)
+ const bands=new Map()
+ for(const w of catalogue){
+  if(start.includes(w.en))continue
+  const rank=w.grade*2+Number(w.en.includes(' ')||['Числа','Местоимения','Полезные слова'].includes(w.theme))
+  if(!bands.has(rank))bands.set(rank,new Map())
+  const groups=bands.get(rank)
+  if(!groups.has(w.theme))groups.set(w.theme,[])
+  groups.get(w.theme).push(w)
+ }
+ for(const rank of [...bands.keys()].sort((a,b)=>a-b)){
+  const groups=[...bands.get(rank).values()]
+  for(let i=0;groups.some(g=>g[i]);i++)for(const g of groups)if(g[i])ordered.push(g[i])
+ }
+ return ordered
+}
+function nextWords(db,ordered,n,held=[]){
+ const unavailable=new Set([...db.known,...db.picked,...(db.draft?.ids||[]),...held])
+ const cues=new Set(),ids=[]
+ const cue=w=>w.cue?.toLowerCase().trim()
+ if(held.length)for(const w of ordered)if(held.includes(w.i)&&w.cue)cues.add(cue(w))
+ for(const w of ordered){
+  if(ids.length>=n)break
+  if(db.cards[w.i]||unavailable.has(w.i)||w.cue&&cues.has(cue(w)))continue
+  ids.push(w.i)
+  if(w.cue)cues.add(cue(w))
+ }
+ return ids
+}
+const paces=[5,10,15,25,50,75,100]
+const minutes=[10,20,30,45,60]
+const rate=a=>a.length?a.filter(e=>e.ok&&!e.hint).length/a.length:null
+function dailyPace(db,t){
+ const lessons=db.log.filter(l=>l.daily&&!l.review&&l.added?.length)
+ const recent=last(lessons),size=recent?.daily.pace||10
+ const index=paces.indexOf(size)
+ const lower={pace:paces[Math.max(0,index-1)],reason:'lighter'}
+ const same={pace:size,reason:recent?'steady':'first'}
+ const tests=db.log.filter(l=>l.scheduled&&l.day===t).flatMap(l=>l.events)
+  .filter(e=>e.day===t&&e.pass===1&&!e.initialShown)
+ // A large number of correct reverse translations must not hide weak recall.
+ const scoresToday=[0,1].map(d=>tests.filter(e=>e.d===d)).filter(a=>a.length>=5).map(rate)
+ if(scoresToday.some(n=>n<.6))return {...lower,reason:'practice'}
+ if(scoresToday.some(n=>n<.8))return lower
+ if(!recent||recent.day===t)return same
+ const final=l=>l.events.filter(e=>e.pass===3&&e.d===0&&!e.initialShown)
+ if(recent.added.length<recent.daily.target||(rate(final(recent))??1)<.8)return lower
+ // Promotions require two complete sets at the current pace, including a real
+ // next-day test of each set. An absent measurement never stands in for success.
+ const pair=lessons.slice(-2)
+ if(index===paces.length-1||pair.length<2||pair[0].day===pair[1].day||
+    pair.some(l=>l.daily.pace!==size||l.added.length!==size||final(l).length!==size||rate(final(l))<.95))return same
+ const scores=delay=>new Map(firstRecall(db,delay).map(e=>[e.id,e]))
+ const passed=(l,map,goal)=>l.added.every(i=>map.has(i))&&rate(l.added.map(i=>map.get(i)))>=goal
+ const tomorrow=scores(1)
+ if(!pair.every(l=>passed(l,tomorrow,.8)))return same
+ if(size>=15){
+  const week=scores(7)
+  const cohort=last(lessons.filter(l=>l.day+7<=t&&l.daily.pace===size&&l.added.length===size))
+  if(!cohort||!passed(cohort,week,.7))return same
+ }
+ return {pace:paces[index+1],reason:'grow'}
+}
+
+// Soft daily time budget. Count corrections and manual work, ignore long idle
+// periods, and never interrupt a lesson. Predictions use the last three sessions.
+const seconds=e=>Math.min(30,Math.max(1,e.ms/1000))
+function dailyPlan(db,ordered,t=day()){
+ const plan=dailyPace(db,t)
+ const today=db.log.filter(l=>l.day===t)
+ const added=today.reduce((n,l)=>n+(l.added?.length||0),0)
+ const spent=today.reduce((n,l)=>n+l.events.reduce((v,e)=>v+(e.day===t?seconds(e):0),0),0)
+ const available=(db.minutes||20)*60-spent
+ const done=reason=>({...plan,kind:'done',ids:[],reason})
+ const estimate=review=>{
+  const logs=db.log.filter(l=>l.edition===40&&l.review===review).slice(-3)
+  const events=logs.flatMap(l=>l.events)
+  const units=events.filter(e=>review?e.pass===1:e.d===2).length
+  return units?Math.max(review?1:9,events.reduce((sum,e)=>sum+seconds(e),0)/units):review?3:28
+ }
+ const due=Object.keys(db.cards).map(Number).filter(i=>db.cards[i].due<=t).sort((a,b)=>db.cards[a].due-db.cards[b].due)
+ if(due.length){
+  const unit=estimate(true),ids=[]
+  let time=0
+  for(const i of due){
+   const cost=unit*(db.cards[i].tracks?.filter(x=>x.due<=t).length??2)
+   if(ids.length===25||time+cost>available&&(ids.length||spent))break
+   ids.push(i)
+   time+=cost
+  }
+  return ids.length?{...plan,kind:'review',ids,waiting:due.length-ids.length}:done('time')
+ }
+ if(today.some(l=>l.daily&&!l.review)||added>=plan.pace)return done('complete')
+ if(plan.reason==='practice')return done('practice')
+ const target=plan.pace-added,ids=nextWords(db,ordered,target)
+ if(!ids.length)return done(ordered.some(w=>!db.cards[w.i]&&!db.known.includes(w.i))?'reserved':'covered')
+ const fit=Math.floor(available/estimate(false))
+ if(fit<ids.length){
+  // Even an unusually slow prior session must not block a fresh day forever.
+  const count=last(paces.filter(n=>n<=fit))||(!spent&&Math.max(1,fit))
+  if(!count)return done('time')
+  return {...plan,kind:'new',ids:ids.slice(0,count),reason:'short'}
+ }
+ return {...plan,kind:'new',ids,reason:ids.length<target?'tail':added?'short':plan.reason}
+}
+return {catalog,day,begin,act,finish,mix,alternatives,finishSelection,measured,wrong,firstRecall,course,nextWords,dailyPlan,exchange,paces,minutes}
 })()
 if(typeof module!=='undefined')module.exports=Model

@@ -28,6 +28,7 @@ async function inBrowser(){
   }
  }
  await layout('home')
+ check(document.querySelector('.hero [data-a="daily"]')?.textContent.includes('Начать занятие'),'daily action')
  clickButton('paste')
  document.querySelector('#list').value='meat, frog, a hundred, new, birthday, jump, rice, twice, turn left, little'
  clickButton('parse')
@@ -65,6 +66,31 @@ async function inBrowser(){
  clickButton('stats')
  await layout('progress')
  check(valid(JSON.parse(localStorage.getItem(key))),'storage')
+ // Move only this temporary profile one day forward. The same home button now
+ // starts with recall, then hands off to a new set without a size picker.
+ for(const card of Object.values(db.cards)){
+  card.due--;card.start--;for(const x of card.tracks)x.due--
+ }
+ db.log[0].day--
+ for(const e of db.log[0].events)e.day--
+ save()
+ clickButton('home')
+ await layout('daily home')
+ clickButton('daily')
+ check(db.session.review&&db.session.queue.length===20&&db.session.queue[0].d===0,'review first')
+ for(let i=0;i<20;i++){clickButton('reveal');clickButton('yes')}
+ check(!db.session&&db.log.length===2,'review completed')
+ await layout('daily handoff')
+ clickButton('daily')
+ check(!db.session.review&&db.session.daily.pace===10&&db.session.ids.length===10,'automatic set')
+ const skipped=db.session.queue[0].id
+ clickButton('known')
+ check(db.known.includes(skipped)&&!db.session.ids.includes(skipped)&&db.session.ids.length===10,'replacement')
+ await layout('automatic new words')
+ clickButton('next');clickButton('pause');clickButton('home')
+ const saved=JSON.stringify(db.session)
+ clickButton('resume')
+ check(JSON.stringify(db.session)===saved&&valid(decodeLocal(localStorage.getItem(key))),'daily resume')
  await navigator.serviceWorker.ready
  for(let i=0;i<100&&!navigator.serviceWorker.controller;i++)await delay(40)
  check(navigator.serviceWorker.controller,'no service worker')
@@ -73,7 +99,7 @@ async function inBrowser(){
   const reply=await fetch('./'+source+'?qa=offline',{cache:'reload'})
   check(reply.ok&&(await reply.arrayBuffer()).byteLength>100,source+' offline')
  }
- return 'PASS Chrome 320/375/393, 10-word UI, resume, hint, correction, progress and offline assets'
+ return 'PASS Chrome 320/375/393, homework, hint, correction, progress, daily review to new set, replacement, resume and offline assets'
 }
 async function smoke(){
  if(!chrome){console.log('SKIP Chrome is not installed');return}
