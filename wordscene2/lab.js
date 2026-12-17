@@ -87,15 +87,35 @@ let feedback={}
 try{const stored=JSON.parse(localStorage.getItem(reviewKey)||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))feedback=stored}catch{}
 // Keep an explicit vector choice made in the earlier picture comparison.
 function preferredArt(w){
- return w.plate>=0 || Lab.painted.includes(w.en)&&feedback[w.en]?.paint!==false
+ return !w.custom&&(w.tile>=0||w.plate>=0||Lab.painted.includes(w.en)&&feedback[w.en]?.paint!==false)
 }
-function illustration(w){
- if(w.plate>=0){
-  const k=w.plate%16
-  return '<div class="drawing" role="img" aria-label="Рисунок для запоминания"><i style="background-image:url(art/story'+Math.floor(w.plate/16)+'.webp);background-position:'+k%4*100/3+'% '+Math.floor(k/4)*100/3+'%"></i></div>'
+// Typeset precision cues separately. The hint stage never renders this layer.
+const marks={
+ 'turn left':'↰','turn right':'↱','go straight':'↑',left:'←',right:'→',straight:'↑',
+ 'half past':'2:30',past:'2:10',"o'clock":'3:00',midday:'12:00',noon:'12:00',midnight:'00:00',
+ sixteen:'4 × 4',fourteen:'2 × 7',fifteen:'¼ часа',quarter:'¼',once:'× 1',twice:'× 2',pound:'£',mistake:'2 + 2 = 5 ?',easy:'1 + 1',
+ 'Victory Day':'9.05','Russia Day':'12.06',"New Year's Eve":'31.12'
+}
+function precisionCue(w){
+ if(/^\d+(?:st|nd|rd|th)$/.test(w.symbol))return w.symbol
+ if(/^\d+$/.test(w.ru))return marks[w.en]||w.symbol
+ return marks[w.en]||''
+}
+function illustration(w,recall=false){
+ if(w.tile>=0||w.plate>=0){
+  const book=w.tile>=0,index=book?w.tile:w.plate,size=book?6:4
+  const slot=index%(size*size),file=(book?'book':'story')+Math.floor(index/(size*size))
+  const mark=recall?'':precisionCue(w)
+  const pos='width:'+size*100+'%;height:'+size*100+'%;left:-'+slot%size*100+'%;top:-'+Math.floor(slot/size)*100+'%'
+  return '<div class="drawing" role="img" aria-label="Рисунок для запоминания'+(mark?' · '+h(mark):'')+'">'+
+   '<i><img alt="" data-art="'+w.i+'" data-hint="'+Number(recall)+'" src="art/'+file+'.webp" style="'+pos+'"></i>'+
+   (mark?'<b class="mark">'+h(mark)+'</b>':'')+'</div>'
  }
  const i=Lab.painted.indexOf(w.en)
  if(i>=0&&preferredArt(w))return '<div class="artFrame" role="img" aria-label="Рисунок для запоминания" style="background-position:'+i%2*100+'% '+Math.floor(i/2)*100/3+'%"></div>'
+ return fallbackPicture(w)
+}
+function fallbackPicture(w){
  if(w.symbol){
   const looksNumeric=/^[\d ]/.test(w.symbol)
   return '<div class="visual'+(looksNumeric?' number':'')+'" aria-hidden="true">'+h(w.symbol)+'</div>'

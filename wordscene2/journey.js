@@ -143,7 +143,7 @@ const custom={
  cheese:path('M2 15L24 3L34 13V30L2 33Z',gold)+path('M2 15L34 13V30L2 33Z','#ffad25')+circle(9,24,3,orange)+circle(23,18,3,orange)+circle(30,27,2,orange),
  kiwi:circle(18,18,17,'#915531')+circle(18,18,15,'#99c749')+circle(18,18,6,cream)+Array.from({length:13},(_,i)=>circle(18+10*Math.sin(i*.49),18+10*Math.cos(i*.49),.8,ink)).join(''),
  pan:path('M0 17H24L35 13L36 16L25 20Q23 25 20 25H6Q1 24 0 17Z',ink),
- panda:face(ink)+circle(18,19,15,'white')+eyes(ink).replaceAll('r="2"','r="5"')+eyes('white')+circle(18,23,2,ink),
+ panda:face(ink)+circle(18,19,15,'white')+eyes(ink).replace(/r="2"/g,'r="5"')+eyes('white')+circle(18,23,2,ink),
  lamp:path('M2 34L4 31H11L4 17L21 4L23 7L8 18L15 31H20V34Z',ink)+path('M18 4L26 2L35 12L19 17Z',gold),
  pillow:path('M1 6Q18 10 35 6Q30 18 35 30Q17 26 1 30Q6 18 1 6Z','#7971ce')+path('M4 9Q18 12 32 9Q29 18 32 27Q17 25 4 27Q7 17 4 9Z','#d4cfff'),
  weight:path('M0 16H36V20H0ZM3 10H8V26H3ZM28 10H33V26H28Z',ink),

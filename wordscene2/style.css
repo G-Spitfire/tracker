@@ -142,9 +142,13 @@ progress::-moz-progress-bar{background:var(--accent)}
 .art svg,.stage{width:100%;height:min(27dvh,235px);display:block;border-radius:18px}
 .artFrame{width:min(100%,42dvh,345px);background-image:url(scenes.webp);background-size:201% 402%;border-radius:18px;margin:12px auto}
 .artFrame:before{content:'';display:block;padding-top:62.5%}
-.drawing{display:block;position:relative;border-radius:21px;margin:14px auto;width:min(100%,31dvh,258px);overflow:hidden}
+.drawing{display:block;position:relative;border-radius:21px;margin:14px auto;width:min(100%,31vh,258px);width:min(100%,31dvh,258px);overflow:hidden}
 .drawing:before{content:'';display:block;padding-top:100%}
-.drawing i{position:absolute;top:0;right:0;bottom:0;left:0;transform:scale(1.045);background-size:400% 400%}
+.drawing i{position:absolute;top:0;right:0;bottom:0;left:0;transform:scale(1.052);overflow:hidden}
+.drawing{background:var(--pale)}
+.drawing img{position:absolute;max-width:none;display:block}
+.drawing .mark{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);white-space:nowrap;font-size:1.5rem;font-size:clamp(1.25rem,3.8dvh,2rem);line-height:1.15;font-variant-numeric:tabular-nums;background:#fffdf5;color:#103e36;padding:.12em .48em;border-radius:.45em;box-shadow:0 2px 6px #18373640}
+.route .mark{display:none}
 .visual{display:grid;place-items:center;min-height:130px;min-height:min(195px,24dvh);background:#eff6eb;border-radius:19px;margin:14px auto;font-size:clamp(2.9rem,14vw,4.6rem);line-height:1.15}
 .visual.number{color:var(--accent);font-weight:750;font-size:clamp(2rem,10vw,3.3rem);letter-spacing:-.03em}
 .lesson #controls{margin-top:auto;position:sticky;bottom:0;background:var(--paper);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
@@ -197,6 +201,15 @@ progress::-moz-progress-bar{background:var(--accent)}
  .pickActions button{font-size:.9rem}.pair{gap:7px}.scoreline b{white-space:normal}
 }
 @media(max-width:365px){.row i{width:40px;height:40px}.row{gap:8px}.hero .primary svg{display:none}}
+@media(min-height:481px) and (max-height:640px){
+ .lesson .drawing{width:min(100%,24vh,152px);margin:6px auto}
+ .lesson .face{margin:8px 0;padding:10px 12px}
+ .lesson .story{line-height:1.28}
+ .lesson header{margin-bottom:5px}
+ .lesson .study .sayline{margin:3px auto}
+ .lesson .study .sayline h2{font-size:1.7rem}
+ .lesson #controls{padding-top:2px}
+}
 @media(max-height:480px){.lesson #controls{position:static}.drawing{width:180px}}
 @keyframes show{from{opacity:.55;transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
