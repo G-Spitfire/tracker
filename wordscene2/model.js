@@ -323,11 +323,15 @@ const similarGroups=[
  ["clean","tidy up"],
  ["test","class test"],
  ["vegetable","vegetables"],
- ["can","could"]
+ ["can","could"],["have supper","have dinner"],["supper","dinner"],["have a shower","take a shower"],
+ ["train set","set"],["tidy","tidy up","clean"],["pool","swimming pool"],["mobile","mobile phone"],
+ ["tale","fairy tale"],["wake","wake up"],["amazing","fabulous","fantastic","wonderful","lovely"],
+ ["nice to meet you","nice to see you"],["case","pencil case"],["cute","pretty","lovely"],
+ ["mac","raincoat"],["well","fine","OK"],["the UK","Great Britain"]
 ]
 function conflict(a,b){
  const key=w=>w.ru.toLowerCase().replace(/ё/g,'е').split(/[,(;]/)[0].trim()
- return key(a)===key(b)||similarGroups.some(g=>g.includes(a.en)&&g.includes(b.en))
+ return a.en===b.en||a.baseId===b.i||b.baseId===a.i||key(a)===key(b)||similarGroups.some(g=>g.includes(a.en)&&g.includes(b.en))
 }
 function alternatives(id,ids,words){
  const options=[id],seen=new Set([words[id].ru.toLowerCase()])
@@ -335,7 +339,7 @@ function alternatives(id,ids,words){
   for(const i of mix(pool)){
    if(options.length===4)break
    const value=words[i].ru.toLowerCase()
-   if(!seen.has(value) && !(words[i].en!==words[id].en && conflict(words[i],words[id]))){seen.add(value);options.push(i)}
+   if(!seen.has(value) && !conflict(words[i],words[id])){seen.add(value);options.push(i)}
   }
  }
  sample(ids)
@@ -412,7 +416,16 @@ function course(catalogue){
   const groups=[...bands.get(rank).values()]
   for(let i=0;groups.some(g=>g[i]);i++)for(const g of groups)if(g[i])ordered.push(g[i])
  }
- return ordered
+ // Teach the headword first even when the phrase belongs to an earlier school year.
+ const seen=new Set(),result=[]
+ const add=w=>{
+  if(seen.has(w))return
+  seen.add(w)
+  if(w.baseId!==undefined)add(catalogue[w.baseId])
+  result.push(w)
+ }
+ for(const w of ordered)add(w)
+ return result
 }
 function nextWords(db,ordered,n,held=[]){
  const unavailable=new Set([...db.known,...db.picked,...(db.draft?.ids||[]),...held])
@@ -422,6 +435,8 @@ function nextWords(db,ordered,n,held=[]){
  for(const w of ordered){
   if(ids.length>=n)break
   if(db.cards[w.i]||unavailable.has(w.i)||w.cue&&cues.has(cue(w)))continue
+  // Don't test two versions of the same expression as two new facts in one lesson.
+  if(w.baseId!==undefined&&!db.cards[w.baseId]&&!db.known.includes(w.baseId))continue
   ids.push(w.i)
   if(w.cue)cues.add(cue(w))
  }

@@ -87,7 +87,7 @@ let feedback={}
 try{const stored=JSON.parse(localStorage.getItem(reviewKey)||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))feedback=stored}catch{}
 // Keep an explicit vector choice made in the earlier picture comparison.
 function preferredArt(w){
- return !w.custom&&(w.tile>=0||w.plate>=0||Lab.painted.includes(w.en)&&feedback[w.en]?.paint!==false)
+ return !w.custom&&(!!w.artFile||w.tile>=0||w.plate>=0||Lab.painted.includes(w.en)&&feedback[w.en]?.paint!==false)
 }
 // Typeset precision cues separately. The hint stage never renders this layer.
 const marks={
@@ -130,9 +130,9 @@ function illustration(w,recall=false){
   return '<div class="drawing hundred" role="img" aria-label="Ряды фишек"><div class="dots">'+
     '<span></span>'.repeat(100)+'</div>'+drawMark(w,recall?'':'10 × 10')+'</div>'
  }
- if(!w.custom&&(index4>=0||w.tile>=0||w.plate>=0)){
-  const fresh=index4>=0,book=w.tile>=0,index=fresh?index4:book?w.tile:w.plate,size=fresh?4:book?6:4
-  const slot=index%(size*size),file=fresh?'cues':(book?'book':'story')+Math.floor(index/(size*size))
+ if(!w.custom&&(w.artFile||index4>=0||w.tile>=0||w.plate>=0)){
+  const fresh=!w.artFile&&index4>=0,book=w.tile>=0,index=fresh?index4:book?w.tile:w.plate,size=w.artSize||(fresh?4:book?6:4)
+  const slot=w.artSlot??index%(size*size),file=w.artFile||(fresh?'cues':(book?'book':'story')+Math.floor(index/(size*size)))
   const mark=recall?'':precisionCue(w)
   const pos=cropPosition(file,slot,size)
   return '<div class="drawing" role="img" aria-label="Рисунок для запоминания'+(mark?' · '+h(mark):'')+'">'+

@@ -31,6 +31,43 @@ function packLesson(l){
 function encodeLocal(x){
  return JSON.stringify(x.log.length<20?x:{...x,log:x.log.map(packLesson)})
 }
+// A private word used to start at ID 1500. Move only references to private
+// words, including unfinished exercises. Dates, scores and durations are not IDs.
+function restoreCatalogue(x){
+ const start=x.catalogueSize??1500,offset=catalogue.length-start
+ if(!Number.isInteger(start)||start<1500||offset<0)throw Error('catalogue size')
+ if(!offset)return x
+ const id=i=>{
+  if(!Number.isInteger(i)||i<0||i>=start+(x.custom?.length||0))throw Error('invalid id')
+  return i>=start?i+offset:i
+ }
+ function lists(parent,keys){
+  for(const k of keys)if(parent?.[k])parent[k]=parent[k].map(id)
+ }
+ function items(events){
+  for(const e of events||[]){e.id=id(e.id);lists(e,['options'])}
+ }
+ function keys(object){
+  return Object.fromEntries(Object.entries(object).map(([k,v])=>{
+   const m=/^(0|[1-9]\d*)(:[01])?$/.exec(k)
+   if(!m)throw Error('invalid card key')
+   return [id(+m[1])+(m[2]||''),v]
+  }))
+ }
+ x.cards=keys(x.cards)
+ lists(x,['known','picked']);lists(x.draft,['ids','pool']);lists(x.dictation,['ids','missed'])
+ items(x.writing)
+ for(const l of x.log){items(l.events);lists(l,['added','remaining'])}
+ const s=x.session
+ if(s){
+  lists(s,['ids','left','group','remaining'])
+  if(s.active)s.active=s.active.map(group=>group.map(id))
+  items(s.events);items(s.queue)
+  s.hits=keys(s.hits);s.tries=keys(s.tries)
+ }
+ x.catalogueSize=catalogue.length
+ return x
+}
 function decodeLocal(text){
  const x=JSON.parse(text)
  for(const l of x?.log||[]){
@@ -38,7 +75,7 @@ function decodeLocal(text){
   l.events=l.events.map(([index,...values])=>Object.fromEntries(l.layouts[index].map((k,j)=>[k,values[j]])))
   delete l.layouts
  }
- return x
+ return restoreCatalogue(x)
 }
 function save(){
  try{
@@ -51,16 +88,24 @@ function save(){
    note('Прогресс изменился в другой вкладке. Загружена свежая версия.')
    throw new Error('conflict')
   }
+  db.catalogueSize=catalogue.length
   const value=encodeLocal(db)
   localStorage.setItem(key,value);savedValue=value
  }catch(err){if(err.message==='conflict')return false;blocked=true;note('Прогресс не сохраняется. Скачай копию в настройках.')}return true}
 function popup(html){modal.innerHTML='<header><b>WordScene</b>'+close+'</header>'+html;if(!modal.open)modal.showModal();modal.scrollTop=0}
 const due=()=>Object.keys(db.cards).map(Number).filter(i=>db.cards[i].due<=day()).sort((a,b)=>db.cards[a].due-db.cards[b].due)
 const fresh=i=>!db.cards[i]&&!db.known.includes(i)
+function speechText(text){
+ // The school cards use present-tense verbs. Some system voices switch to
+ // /red/, /laɪv/ or /kləʊs/ when they cannot infer tense or part of speech.
+ // These homophones are for audio ONLY. Spelling and search use real words.
+ return text.replace(/\b(IT|PE|TV|UK|USA|CD|DC)\b/g,a=>a.split('').join(' '))
+  .replace(/\bread\b/gi,'reed').replace(/\blive\b/gi,'Liv').replace(/^close$/i,'cloze')
+}
 function speak(i,auto=false,text=words[i].en){
  if(!window.speechSynthesis){if(!auto)note('Озвучивание недоступно');return}
  speechSynthesis.cancel()
- const pronounced=text.replace(/\b(IT|PE|TV|UK|USA|CD|DC)\b/g,abbr=>abbr.split('').join(' '))
+ const pronounced=words[i].custom?text:speechText(text)
  const u=new SpeechSynthesisUtterance(pronounced)
  u.lang='en-GB';u.rate=.85
  const voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('en'))
@@ -235,9 +280,26 @@ function highlightedStory(w){
  if(i<0)return h(story)
  return h(story.slice(0,i))+'<strong class="storyKey">'+h(story.slice(i,i+w.cue.length))+'</strong>'+h(story.slice(i+w.cue.length))
 }
+function ambiguous(w){
+ return words.some(x=>x.en!==w.en&&x.ru===w.ru)
+}
+function recallLabel(w){
+ return w.baseId!==undefined?w.ru.replace(' (начало фразы)',''):w.ru
+}
+function targetForm(w){
+ if(w.custom)return ''
+ if(w.en.endsWith(' of')&&w.baseId!==undefined)return 'Начало фразы · '+fmt(w.en.split(' ').length)
+ if(w.baseId!==undefined&&w.en.includes(' '))return 'Вся фраза · '+fmt(w.en.split(' ').length)
+ if(w.related?.length&&!w.en.includes(' ')&&!w.ru.includes('одно слово'))return 'Одно слово'
+ return ''
+}
+function relatedCards(w){
+ if(!w.related?.length)return ''
+ return '<div class="related">'+w.related.map(i=>btn('detail:'+i,'<span lang="en">'+h(words[i].en)+'</span> '+ic('go'),'link','Открыть '+h(words[i].en))).join('')+'</div>'
+}
 function picture(w){
  const phrase=w.example||w.sample
- const sample=phrase?'<details class="usage"><summary>Фраза со словом</summary><div class="example">'+btn('phrase:'+w.i,ic('sound'),'icon audio','Послушать пример')+'<span lang="en">'+exampleLine({...w,example:phrase})+(w.translation?'<small lang="ru">'+h(w.translation)+'</small>':'')+'</span></div></details>':''
+ const sample=phrase?'<details class="usage"'+(w.baseId!==undefined?' open':'')+'><summary>Фраза со словом</summary><div class="example">'+btn('phrase:'+w.i,ic('sound'),'icon audio','Послушать пример')+'<span lang="en">'+exampleLine({...w,example:phrase})+(w.translation?'<small lang="ru">'+h(w.translation)+'</small>':'')+'</span></div></details>':''
  return illustration(w)+'<div class="story">'+highlightedStory(w)+'</div>'+sample
 }
 // A failed first download must not leave a blank study card or reveal an answer.
@@ -292,8 +354,8 @@ function learn(){
  clearFeedback()
  const s=db.session,item=s.queue[0],{id,d}=item,w=words[id],study=d===2
  if(item.gap)return pauseForGap(item)
- const similar=d===0&&words.some(x=>x.i!==id&&x.ru===w.ru)
- const prompt=similar?w.ru+' ('+w.en[0]+'…)':w.ru
+ const similar=d===0&&ambiguous(w)
+ const prompt=recallLabel(w)+(similar?' ('+w.en[0]+'…)':'')
  answer=false;hint=!!item.assisted;recallMs=null
  const modern=s.edition===40
  const recognition=d===1&&!s.review&&(modern?item.pass===1:s.edition===23)&&!db.oral&&!hint&&!s.tries[id+':1']
@@ -301,7 +363,7 @@ function learn(){
  const part=s.group?.length||0
  const counter=study?'Слово '+(introduced+1)+' из '+s.ids.length:modern?steps(s,item):s.review?'Повторение':part?'Блок '+s.round+' · '+fmt(part):fmt(s.ids.length)
  const label=study?'Запоминаем':recognition?'Выбери перевод':d?'На русский':'На английский'
- const title=study?(w.cue?'Ключ · '+w.cue:w.theme):recognition?'Что значит это слово?':
+ const title=!d&&targetForm(w)?targetForm(w):study?(w.cue?'Ключ · '+w.cue:w.theme):recognition?'Что значит это слово?':
    modern?(item.bridge?'Вспомни другое слово':s.phase==='final'?'Весь набор вперемешку':s.phase==='repair'?'Ещё раз без помощи':s.review?'Вспомни без подсказки':item.pass===2?'Теперь без вариантов':'Попробуй по памяти'):d?'Переведи на русский':'Скажи по-английски'
  show('lesson','<div class="lesson"><header>'+btn('pause',ic('x'),'icon','Пауза')+'<b>'+label+'</b><small>'+counter+'</small></header><progress aria-label="Ход занятия" max="1" value="'+progressOf(s)+'"></progress><section class="face center '+(study?'study':recognition?'recognition':'recall')+'"><small>'+h(title)+'</small><div class="sayline"><h2 lang="'+(d?'en':'ru')+'">'+h(d?w.en:prompt)+'</h2>'+(d?audio(id):'')+'</div><div id="reveal"></div></section><div id="controls"></div></div>')
  if(study){
@@ -403,7 +465,7 @@ function advance(ok){
  if(ev.d===2){const w=words[ev.id],j=Lab.groups.findIndex(g=>g.includes(w.en));if(j>=0){ev.lab=j;ev.paint=preferredArt(w)}}
  if(item.choice)ev.mode='choice'
  if(recallMs!==null)ev.recallMs=recallMs
- if(ev.d===0&&words.some(w=>w.i!==ev.id&&w.ru===words[ev.id].ru))ev.initialShown=true
+ if(ev.d===0&&ambiguous(words[ev.id]))ev.initialShown=true
  if(s.queue.length){if(save())learn();return}
  summary(s)
 }
@@ -494,27 +556,32 @@ function spell(){
   return
  }
  const w=words[ids[index]]
- const same=words.some(x=>x.i!==w.i&&norm(x.ru)===norm(w.ru))
- show('spell','<header>'+btn('home',ic('x'),'icon','Сохранить и выйти')+'<b>Диктант</b><small>'+(index+1)+' из '+ids.length+'</small></header><progress aria-label="Диктант" max="'+ids.length+'" value="'+index+'"></progress><section class="face center"><h2>'+h(w.ru)+'</h2>'+btn('say:'+w.i,ic('sound')+'Послушать','soft listen')+'<p>Напиши по-английски'+(same?' · первая буква '+h(w.en[0]):'')+'</p><form id="typing"><input id="entry" type="text" lang="en" aria-label="Напиши по-английски" placeholder="Слово или фраза" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button class="primary wide">Проверить</button></form><div id="result"></div></section>'+btn('home','Продолжить позже','link wide'))
+ const same=ambiguous(w)
+ show('spell','<header>'+btn('home',ic('x'),'icon','Сохранить и выйти')+'<b>Диктант</b><small>'+(index+1)+' из '+ids.length+'</small></header><progress aria-label="Диктант" max="'+ids.length+'" value="'+index+'"></progress><section class="face center"><h2>'+h(recallLabel(w))+'</h2>'+btn('say:'+w.i,ic('sound')+'Послушать','soft listen')+'<p>Напиши по-английски'+(targetForm(w)?' · '+targetForm(w):'')+(same?' · первая буква '+h(w.en[0]):'')+'</p><form id="typing"><input id="entry" type="text" lang="en" aria-label="Напиши по-английски" placeholder="Слово или фраза" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button class="primary wide">Проверить</button></form><div id="result"></div></section>'+btn('home','Продолжить позже','link wide'))
  if(db.auto)speak(w.i,true)
  $('#typing').onsubmit=e=>{
   e.preventDefault()
   const v=$('#entry').value.trim().replace(/[.!?]+$/,'').replace(/[’‘]/g,"'").replace(/\s+/g,' ')
   if(!v||$('#typing').hidden)return
-  const ok=(['March','march','IT','it'].includes(w.en)?v===w.en:norm(v)===norm(w.en))
+  const ok=(['March','march','IT','it'].includes(w.en)?v===w.en:matchesHead(w,v,true))
   if(!ok)t.missed.push(w.i)
   t.index++
   if(!db.writing)db.writing=[]
   db.writing.push({day:day(),id:w.i,ok})
   if(!save())return
   $('#typing').hidden=true
-  $('#result').innerHTML='<h3>'+(ok?'Верно!':'Сравни написание')+'</h3>'+(ok?'':'<p>'+h(v)+'</p>')+'<h2 lang="en">'+h(w.en)+'</h2>'+btn('spellNext',t.index===ids.length?'Результат':'Дальше','primary wide')
+  const rootOnly=!ok&&w.baseId!==undefined&&w.en.includes(' ')&&matchesHead(words[w.baseId],v,true)
+  $('#result').innerHTML='<h3>'+(ok?'Верно!':rootOnly?'Слово верное! Здесь нужна фраза целиком.':'Сравни написание')+'</h3>'+(ok?'':'<p>'+h(v)+'</p>')+'<h2 lang="en">'+h(w.en)+'</h2>'+btn('spellNext',t.index===ids.length?'Результат':'Дальше','primary wide')
   if(db.auto&&!ok)speak(w.i,true)
  }
  $('#entry').focus()
 }
 let spellErrors=[]
 function options(arr,v,t){return '<option value="">'+t+'</option>'+[...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru')).map(x=>'<option '+(x===v?'selected':'')+'>'+h(x)+'</option>').join('')}
+function matchesHead(w,text,spelling=false){
+ const value=norm(text)
+ return norm(w.en)===value||(spelling?w.variants:w.lookups)?.some(a=>norm(a)===value)||false
+}
 function dictionary(){
  show('book',head('Словарь')+'<input id="q" type="search" placeholder="Слово, перевод или ключ" aria-label="Поиск" value="'+h(query)+'"><div class="filters"><select id="grade" aria-label="Рекомендуемый класс">'+options(['2','3','4'],grade,'Класс')+'</select><select id="theme" aria-label="Тема">'+options(words.map(w=>w.theme),theme,'Все темы')+'</select><select id="book" aria-label="Раздел Spotlight">'+options(words.flatMap(w=>w.books),book,'Spotlight')+'</select><select id="statusFilter" aria-label="Статус">'+options(['Мои слова',...(stages.size?['Маршрут']:[]),'Новые','Выбрано','Уже знаю','В работе','На повторение'],statusFilter,'Статус')+'</select></div><div class="section">'+btn('paste','Вставить список','link')+btn('clear','Сбросить фильтры','link')+'</div>'+(statusFilter==='Выбрано'?'':btn('journey','Тематические подборки '+ic('go'),'link wide'))+'<div id="results"></div><div id="pick"></div>')
  $('#q').oninput=e=>{query=e.target.value;limit=40;results()}
@@ -526,8 +593,8 @@ function dictionary(){
 }
 let filtered=[]
 function results(){
- const q=norm(query)
- filtered=words.filter(w=>(!grade||w.grade==grade||w.books.some(b=>b.startsWith('Spotlight '+grade+' ')))&&(!theme||w.theme===theme)&&(!book||w.books.includes(book))&&(!q||norm(w.en+' '+w.ru+' '+(w.cue||'')).includes(q))&&(!statusFilter||({'Мои слова':!!w.custom,'Маршрут':stages.has(w.route),'Новые':fresh(w.i),'Выбрано':db.picked.includes(w.i),'Уже знаю':db.known.includes(w.i),'В работе':!!db.cards[w.i],'На повторение':db.cards[w.i]?.due<=day()})[statusFilter])).sort((a,b)=>Number(norm(b.en)===q)-Number(norm(a.en)===q)||Number(norm(b.ru)===q)-Number(norm(a.ru)===q)||Number(norm(b.en).startsWith(q))-Number(norm(a.en).startsWith(q))||a.en.localeCompare(b.en))
+ const q=norm(query).replace(/[.!?]+$/,'').replace(/\s+/g,' ')
+ filtered=words.filter(w=>(!grade||w.grade==grade||w.books.some(b=>b.startsWith('Spotlight '+grade+' ')))&&(!theme||w.theme===theme)&&(!book||w.books.includes(book))&&(!q||norm([w.en,w.ru,w.cue,...(w.lookups||[])].join(' ')).includes(q))&&(!statusFilter||({'Мои слова':!!w.custom,'Маршрут':stages.has(w.route),'Новые':fresh(w.i),'Выбрано':db.picked.includes(w.i),'Уже знаю':db.known.includes(w.i),'В работе':!!db.cards[w.i],'На повторение':db.cards[w.i]?.due<=day()})[statusFilter])).sort((a,b)=>Number(matchesHead(b,q))-Number(matchesHead(a,q))||Number(b.en===query.trim())-Number(a.en===query.trim())||Number(norm(b.ru)===q)-Number(norm(a.ru)===q)||Number(norm(b.en).startsWith(q))-Number(norm(a.en).startsWith(q))||Number(!!a.custom)-Number(!!b.custom)||a.en.localeCompare(b.en))
  $('#results').innerHTML='<div class="section"><small>Найдено '+filtered.length+'</small>'+btn('select','Выбрать до 100','link','',!filtered.length)+'</div>'+filtered.slice(0,limit).map(w=>'<div class="item">'+audio(w.i)+btn('detail:'+w.i,h(w.en)+'<small>'+h(w.ru)+'</small>','word')+btn('pick:'+w.i,ic(db.picked.includes(w.i)?'check':'plus'),'icon '+(db.picked.includes(w.i)?'selected':''),'Выбрать '+h(w.en))+'</div>').join('')+(filtered.length>limit?btn('more','Показать ещё','soft wide'):'')+(!filtered.length?'<p>Попробуй другое слово или сбрось фильтры.</p>':'')
  $('#pick').innerHTML=db.picked.length?'<div class="pickActions">'+btn('unpick',ic('x'),'icon','Снять выбор')+btn('pickedSpell','Диктант','soft')+btn('picked','Учить · '+db.picked.length,'primary')+'</div>':''
 }
@@ -538,13 +605,13 @@ function paste(){
 const validText=(t,len)=>typeof t==='string'&&!!t.trim()&&t.length<=len&&!/[<>\x00-\x1f]/.test(t)
 const personalWord=w=>w&&validText(w.en,80)&&/[a-z]/i.test(w.en)&&validText(w.ru,120)&&(!w.tip||validText(w.tip,180))
 function parse(){
- const raw=$('#list').value.replace(/[’‘]/g,"'").split(/[,;\n]+/).map(x=>x.trim().replace(/^\s*(?:\d+[.)]|[-•])\s*/,'').replace(/[.!?]+$/,'').replace(/\s+/g,' ')).filter(Boolean)
+ const raw=$('#list').value.replace(/(^|[,;\n])([ \t]*(?:\d+[.)][ \t]*)?)fine,[ \t]*thanks(?=[.!? \t]*(?:$|[,;\n]))/gi,'$1$2fine thanks').replace(/[’‘]/g,"'").split(/[,;\n]+/).map(x=>x.trim().replace(/^\s*(?:\d+[.)]|[-•])\s*/,'').replace(/[.!?]+$/,'').replace(/\s+/g,' ')).filter(Boolean)
  const unknown=[],ids=[],used=new Set(),parts=[]
  for(const line of raw){
   const [t,meaning]=line.split(/\s+[—–-]\s+|\s*[:=]\s*/,2).map(v=>v.trim())
   if(!t)continue
-  const choices=words.filter(w=>norm(w.en)===norm(t))
-  const found=choices.find(w=>w.en===t)||choices[0]
+  const choices=words.filter(w=>matchesHead(w,t))
+  const found=choices.find(w=>w.en===t&&!w.custom)||choices.find(w=>!w.custom)||choices[0]
   const k=found?'id'+found.i:'new'+norm(t)
   if(used.has(k))continue
   used.add(k)
@@ -579,7 +646,7 @@ function parse(){
 function clearFilters(){theme=grade=book=statusFilter=query='';limit=40}
 function detail(i){
  let w=words[i],r=db.cards[i],all=db.log.flatMap(l=>l.events.filter(x=>x.id===i))
- popup('<div class="center"><h2>'+h(w.en)+'</h2>'+audio(i)+'<h3>'+h(w.ru)+'</h3>'+(w.cue?'<p class="keyHint">'+h(w.cue)+'</p>':'')+'<small>'+h(w.books.join(' • ')||(w.custom?'Мои слова':w.theme+' · '+w.grade+' класс (ориентир)'))+'</small>'+picture(w)+(w.context?'<p>'+h(w.context)+'</p>':'')+(r?'<p>Ответов '+all.filter(x=>x.d!==2).length+' · ошибок '+all.filter(x=>!x.ok).length+' · подсказок '+all.filter(x=>x.hint).length+'</p><p>Повторить '+date(r.due)+'</p>':'')+(db.known.includes(i)?btn('unknown:'+i,'Вернуть в новые','link'):'')+btn('one:'+i,'Потренироваться','primary wide')+'</div>')
+ popup('<div class="center"><h2>'+h(w.en)+'</h2>'+audio(i)+'<h3>'+h(w.ru)+'</h3>'+(w.cue?'<p class="keyHint">'+h(w.cue)+'</p>':'')+'<small>'+h(w.books.join(' • ')||(w.custom?'Мои слова':w.theme+' · '+w.grade+' класс (ориентир)'))+'</small>'+picture(w)+(w.variants?.length?'<p>Ещё можно написать <b lang="en">'+h(w.variants.join(', '))+'</b></p>':'')+(w.context?'<p>'+h(w.context)+'</p>':'')+(r?'<p>Ответов '+all.filter(x=>x.d!==2).length+' · ошибок '+all.filter(x=>!x.ok).length+' · подсказок '+all.filter(x=>x.hint).length+'</p><p>Повторить '+date(r.due)+'</p>':'')+(db.known.includes(i)?btn('unknown:'+i,'Вернуть в новые','link'):'')+btn('one:'+i,'Потренироваться','primary wide')+relatedCards(w)+'</div>')
 }
 const date=t=>new Date(t*86400000).toLocaleDateString('ru',{day:'numeric',month:'short',timeZone:'UTC'})
 const duration=e=>{let s=Math.round(e.reduce((a,x)=>a+x.ms,0)/1000);return Math.floor(s/60)+' мин '+s%60+' с'}
@@ -670,7 +737,7 @@ function settings(){
  $('#file').onchange=async e=>{
   try{
    const f=e.target.files[0];if(!f)return
-   const x=JSON.parse(await f.text())
+   const x=decodeLocal(await f.text())
    if(!valid(x))throw Error()
    if(confirm('Заменить текущий прогресс данными из копии?')){const old=db
     db=x;syncWords();blocked=false
@@ -688,7 +755,7 @@ function validFlow(s,id){
    Number.isInteger(s.extra)&&s.extra>=0&&s.extra<=3&&Array.isArray(s.events)&&s.events.every(item)&&Array.isArray(s.queue)&&s.queue.every(item)
 }
 function valid(x){
- if(!x||x.custom!==undefined&&(!Array.isArray(x.custom)||!x.custom.every(personalWord)))return false
+ if(!x||x.catalogueSize!==undefined&&x.catalogueSize!==catalogue.length||x.custom!==undefined&&(!Array.isArray(x.custom)||!x.custom.every(personalWord)))return false
  const planOK=l=>l.daily===undefined||l.edition===40&&l.daily&&Model.paces.includes(l.daily.pace)&&
   Number.isInteger(l.daily.target)&&l.daily.target>=1&&l.daily.target<=100
  if(x.minutes!==undefined&&!Model.minutes.includes(x.minutes))return false
@@ -789,7 +856,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 let catalogue=[],course=[]
 function syncWords(){
- // Built-in IDs 0...1499 are immutable. Custom IDs follow this fixed block.
+ // Private IDs follow this edition's built-in block.
  words=catalogue.concat((db.custom||[]).map(({en,ru,tip},i)=>({
   en,ru,custom:true,books:[],theme:'Мои слова',i:catalogue.length+i,plate:-1,
   symbol:'✍️',story:tip||'Закрой слово и напиши его пальцем в воздухе. Сверь начало «'+en[0]+'» и последнюю букву «'+en.slice(-1)+'».'
@@ -798,7 +865,7 @@ function syncWords(){
 function prepare(base,extra){
  const tiles=new Map(BookIndex.flat().map((en,i)=>[en,i]))
  const plates=new Map(PaintIndex.map((en,i)=>[en,i]))
- return Model.catalog(base,extra).map((w,i)=>{
+ const original=Model.catalog(base,extra).map((w,i)=>{
   Object.assign(w,Journey.cards[w.en]||Lab.extra[w.en]||{},{i,plate:plates.get(w.en)??-1,tile:tiles.get(w.en)??-1})
   const tip=Memory[w.en]
   if(tip){
@@ -813,10 +880,11 @@ function prepare(base,extra){
   }
   return w
  })
+ return Edition.extend(original)
 }
 async function init(){
  const [base,extra]=window.embedded||await Promise.all([fetch('words.json').then(r=>r.json()),fetch('school.txt').then(r=>r.text())])
- catalogue=prepare(base,extra);course=Model.course(catalogue);syncWords()
+ catalogue=prepare(base,extra);course=Model.course(catalogue);db.catalogueSize=catalogue.length;syncWords()
  window.WordSceneCatalog={words:base.words}
  window.dispatchEvent(new Event('wordscene-catalog-ready'))
  try{

@@ -1,5 +1,5 @@
-const cacheName='wordscene2-20261217-daily'
-const files=['./','index.html','journey.js','lab.js','scenes.webp','memory.js','art/storyfox.webp','art/cues.png',...Array.from({length:10},(_,i)=>'art/story'+i+'.webp'),'model.js','style.css','app.js','school.txt','words.json','illustrations.js','fox.svg','hills.svg','icon.png','small.png','app.webmanifest','ATTRIBUTION.md',
+const cacheName='wordscene2-20261217-dictionary'
+const files=['./','index.html','journey.js','lab.js','scenes.webp','memory.js','art/storyfox.webp','art/cues.png',...Array.from({length:10},(_,i)=>'art/story'+i+'.webp'),'model.js','style.css','edition.js','app.js',...[...'ABCDE'].map(key=>'art/lesson'+key+'.webp'),'school.txt','words.json','illustrations.js','fox.svg','hills.svg','icon.png','small.png','app.webmanifest','ATTRIBUTION.md',
  ...Array.from({length:37},(_,i)=>'art/book'+i+'.webp')
 ]
 // Keep the previous version active until every card works offline. A retry can

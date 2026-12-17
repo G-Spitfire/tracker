@@ -49,7 +49,7 @@ const nodes={},events={},store={}
 const ctx={confirm:()=>true,console,performance,embedded:[data,extra],Event:class{constructor(type){this.type=type}},setTimeout(){},clearTimeout(){},scrollTo(){},navigator:{},document:{querySelector:q=>nodes[q]??=node(),addEventListener:(k,f)=>events[k]=f},addEventListener:(k,f)=>events[k]=f,dispatchEvent:e=>events[e.type](),localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v}}
 ctx.window=ctx
 vm.createContext(ctx)
-for(const name of ['memory','model','illustrations','journey','lab','app'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
+for(const name of ['memory','model','illustrations','journey','lab','edition','app'])vm.runInContext(fs.readFileSync(name+'.js','utf8'),ctx)
 function run(s){return vm.runInContext(s,ctx)}
 for(let w of data.words){const svg=ctx.WordSceneIllustrations.render(w);assert(svg.includes('<svg')&&!/undefined|NaN/.test(svg),w.en)}
 const click=a=>events.click({target:{closest:()=>({dataset:{a}})}})
@@ -143,7 +143,7 @@ for(const n of [5,10,15,25,34,50,75,100]){
   }
   else if(!q.options){assert(nodes['#controls'].innerHTML.includes('recallOK'));click('recallOK');taps++}
   else{
-   assert.equal(new Set(q.options.map(i=>words[i].ru)).size,4)
+   assert.equal(new Set(q.options.map(i=>run('words')[i].ru)).size,4)
    assert(q.options.includes(q.id))
    click('answer:'+q.id);taps++
    run('advance(true)') // equivalent to the automatic feedback timer
@@ -193,8 +193,8 @@ assert.equal(words.filter(w=>w.books.length).length,539)
 assert.equal(new Set(words.map(w=>w.ru)).size,1500)
 assert.equal(run('new Set(PaintIndex).size'),160)
 assert.equal(digest(1500),'0e26168d9643915d3c02e85c5b451e98fe83c2cd403a34b9528cbd78543ac0a6')
-assert.equal(run('words.filter(w=>preferredArt(w)).length'),1500)
-assert.equal(run('new Set(words.map(w=>w.story||w.scene)).size'),1500)
+assert.equal(run('words.filter(w=>preferredArt(w)).length'),1608)
+assert.equal(run('new Set(words.map(w=>w.story||w.scene)).size'),1608)
 assert.equal(run('new Set([...BookIndex.flat(),...PaintIndex,...Lab.painted]).size'),1500)
 assert(run('BookIndex.length===37&&BookIndex.every(sheet=>sheet.length===36)'))
 assert.equal(run('words.filter(w=>w.symbol).length'),930)
@@ -208,6 +208,12 @@ run(`for(const w of words){
   const html=picture(w)
   if(!(w.story||w.scene)||!html||/undefined|NaN|Представь это в своей жизни|Закрой перевод ладонью/.test(html))throw Error(w.en)
   if(w.example&&!w.translation)throw Error('Translation missing: '+w.en)
+  if(w.artFile){
+   const file='art/'+w.artFile+'.webp'
+   if(!html.includes(file)||!illustration(w,true).includes(file)||!html.includes(cropPosition(w.artFile,w.artSlot,w.artSize)))throw Error(w.en)
+   if(/<b|<h3|<svg/.test(illustration(w,true)))throw Error('Hint contains answer: '+w.en)
+   continue
+  }
   const fresh=CueAtlas.indexOf(w.en)
   if(fresh>=0){
    if(!html.includes('art/cues.png')||!html.includes('left:-'+(fresh%4)*100+'%;top:-'+Math.floor(fresh/4)*100+'%'))throw Error(w.en)
@@ -239,7 +245,7 @@ for(let i=0;i<37;i++){
  images.add(require('node:crypto').createHash('sha256').update(bytes).digest('hex'))
 }
 assert.equal(images.size,37)
-assert(run('words.every(w=>[w.plate>=0,w.tile>=0,Lab.painted.includes(w.en)].filter(Boolean).length===1)'))
+assert(run('words.every(w=>[w.i>=1500&&!!w.artFile,w.plate>=0,w.tile>=0,Lab.painted.includes(w.en)].filter(Boolean).length===1)'))
 assert(run('words.filter(w=>w.example).every(w=>w.example.toLowerCase().includes(w.en.toLowerCase())&&w.translation)'))
 assert(run('words.filter(w=>w.example).length>=352'))
 assert(run('words.filter(w=>/^\\d+$/.test(w.ru)).every(w=>precisionCue(w))'))
@@ -275,8 +281,8 @@ nodes['#list'].value='1. IT, it, march, March, mug, Magpie, mug, Good morning!'
 click('parse');nodes['#ru0'].value='сорока';nodes['#tip0'].value='Птица украла четыре блестящие ложки.'
 nodes['#match button'].onclick()
 assert.equal(run('db.picked.map(i=>words[i].en).join("|")'),'IT|it|march|March|mug|Magpie|good morning')
-assert(run('valid(db)&&db.custom.length===1&&words[1500].custom'))
-assert(run('picture(words[1500]).includes("блестящие")'))
+assert(run('valid(db)&&db.custom.length===1&&words[1608].custom'))
+assert(run('picture(words[1608]).includes("блестящие")'))
 click('pickedSpell');assert.equal(run('db.dictation.ids.length'),7)
 function typeNext(right=true){
  const w=run('words[db.dictation.ids[db.dictation.index]]')
@@ -291,13 +297,13 @@ assert.equal(run('db.writing.length'),7)
 assert(run('valid(db)&&spellErrors.length===1'))
 click('retrySpell');typeNext();click('spellNext')
 assert(run('valid(db)&&db.writing.length===8&&db.writing.at(-1).ok'))
-click('pickedListHome');click('picked');assert(run('valid(db)&&db.session.ids.includes(1500)'))
+click('pickedListHome');click('picked');assert(run('valid(db)&&db.session.ids.includes(1608)'))
 click('pause');click('home')
 const custom=run('JSON.stringify(db)')
 assert(!run('valid({...db,custom:[]})'))
 clean()
 ctx.clone=custom;run('db=JSON.parse(clone);syncWords()')
-assert(run('valid(db)&&words[1500].ru==="сорока"'))
+assert(run('valid(db)&&words[1608].ru==="сорока"'))
 clean();click('paste');nodes['#list'].value=words.slice(0,101).map(x=>x.en).join('\n');click('parse')
 assert(nodes['#match'].innerHTML.includes('до 100'))
 run('spellStart(words.slice(0,100).map(w=>w.i))')
@@ -323,9 +329,10 @@ click('stats');assert(nodes['#root'].innerHTML.includes('2 из 3 · 67%'))
 console.log('PASS delayed recall excludes hints, extra tries and missed days')
 
 // A pasted school list must resolve to the same pictures as browsing the dictionary.
-for(let start=0;start<words.length;start+=100){
+const fullList=run('catalogue')
+for(let start=0;start<fullList.length;start+=100){
  clean()
- const block=words.slice(start,start+100)
+ const block=fullList.slice(start,start+100)
  click('paste');nodes['#list'].value=block.map((w,i)=>(i+1)+'. '+w.en).join('\n')
  click('parse')
  assert(nodes['#match'].innerHTML.includes('Нашлось '+block.length+' из '+block.length),start+' — '+nodes['#match'].innerHTML.slice(0,200))
@@ -333,7 +340,7 @@ for(let start=0;start<words.length;start+=100){
  assert.deepEqual(Array.from(run('db.picked')),block.map((w,i)=>start+i))
  assert(run('db.picked.every(i=>preferredArt(words[i]))'))
 }
-console.log('PASS all 1,500 built-in words and phrases via homework import')
+console.log('PASS all 1,608 built-in words and phrases via homework import')
 clean()
 run('begin([words.findIndex(w=>w.en==="sixteen")])')
 assert(nodes['#reveal'].innerHTML.includes('class="mark">4 × 4<'))
@@ -357,7 +364,7 @@ assert.equal(run('words.filter(w=>w.cue&&w.cue.length>22).length'),0)
 assert(run("words.find(w=>w.en==='meat').story.includes('МИТя')"))
 assert(run("words.find(w=>w.en==='meat').cue==='МИТя'"))
 assert(run("words.find(w=>w.en==='watermelon').cue==='water + melon'"))
-assert(run("Object.keys(StudyCues).every(en=>words.find(w=>w.en===en)?.story===StudyCues[en][1])"))
+assert(run("Object.keys(StudyCues).every(en=>words.find(w=>w.en===en)?.story===(Edition.revisions[en]?.story||StudyCues[en][1]))"))
 assert.equal(run("words.filter(w=>w.cue).length")>=663,true)
 assert(run("illustration(words.find(w=>w.en==='go straight')).includes('<svg')"))
 assert(run("words.filter(w=>w.example).length>=393"))
@@ -544,8 +551,8 @@ console.log('PASS school reference lists')
 // separate from each other and from the automatically chosen new words.
 clean()
 assert(nodes['#root'].innerHTML.includes('Начать занятие'))
-assert.equal(run('course.length'),1500)
-assert.equal(run('new Set(course.map(w=>w.i)).size'),1500)
+assert.equal(run('course.length'),1608)
+assert.equal(run('new Set(course.map(w=>w.i)).size'),1608)
 assert.equal(run('planToday().ids.length'),10)
 run('db.picked=[0];db.draft={size:10,ids:[16]};db.known=[98];save();home()')
 const initialDaily=Array.from(run('planToday().ids'))
@@ -577,7 +584,7 @@ assert(run('db.log[0].events.filter(e=>e.id==='+replacement+'&&e.d!==2).length==
 assert(run('!db.cards['+firstNew+']&&db.known.length===2&&db.picked[0]===0&&db.draft.ids[0]===16'))
 assert.equal(run('planToday().kind'),'done')
 click('daily');assert(!run('db.session'))
-click('stats');assert(nodes['#root'].innerHTML.includes('Осталось открыть · 1488'))
+click('stats');assert(nodes['#root'].innerHTML.includes('Осталось открыть · 1596'))
 click('home');click('settings');nodes['#minutes'].onchange({target:{value:'30'}});click('close')
 assert(run('db.minutes===30&&valid(db)&&!valid({...db,minutes:0})'))
 // Cross a local midnight, with the old lesson still in storage.
@@ -611,11 +618,11 @@ for(const total of [1,2,5,6,10,15,25])for(const keep of [0,1,2,4,5,6,total-1]){
 clean()
 run('db.known=course.slice(1).map(w=>w.i);save();home()')
 click('daily');click('known')
-assert(run("!db.session&&db.known.length===1500&&!db.log.length&&planToday().reason==='covered'&&valid(db)"))
+assert(run("!db.session&&db.known.length===1608&&!db.log.length&&planToday().reason==='covered'&&valid(db)"))
 console.log('PASS end of course, including the last known word')
 
 const ordered=run('course')
-const profile=()=>({v:1,auto:false,log:[],cards:{},known:[],picked:[],session:null})
+const profile=()=>({v:1,catalogueSize:ordered.length,auto:false,log:[],cards:{},known:[],picked:[],session:null})
 const plan=(db,t)=>M.dailyPlan(db,ordered,t)
 function doBlock(db,t,options={}){
  const p=plan(db,t)
@@ -711,7 +718,7 @@ console.log('PASS first answers before corrections, incomplete days, slow respon
    doBlock(db,t)
   }
  }
- assert.equal(introduced.size,1500)
+ assert.equal(introduced.size,1608)
  assert.deepEqual([...steps],[10,15,25,50,75,100])
  assert(Object.values(db.cards).every(c=>c.step>=3))
  ctx.courseData=db
@@ -719,4 +726,163 @@ console.log('PASS first answers before corrections, incomplete days, slow respon
  assert(run('JSON.stringify(courseData)===JSON.stringify(decodeLocal(encodeLocal(courseData)))'))
  assert(run('encodeLocal(courseData).length<JSON.stringify(courseData).length*.65'))
 }
-console.log('PASS full 1,500-word route, all six growth levels, delayed reviews and lossless local history')
+console.log('PASS full 1,608-card route, all six growth levels, delayed reviews and lossless local history')
+
+// App-level checks. Base 'words' above is intentionally frozen at 1500.
+clean()
+{
+ const entries=run('catalogue'),modules=run('Edition.modules'),byName=en=>entries.find(w=>w.en===en)
+ const position=new Map(ordered.map((w,i)=>[w.i,i]))
+ assert.equal(new Set(entries.map(w=>w.ru)).size,entries.length)
+ assert.equal(new Set(entries.map(w=>w.en)).size,entries.length)
+ assert.equal(entries.filter(w=>w.books.length).length,729)
+ assert.equal(entries.filter(w=>w.en.includes(' ')).length,239)
+ assert.equal(entries.filter(w=>w.example).length,674)
+ for(const w of entries){
+  if(w.i>=1500||w.en.includes(' '))assert(w.example&&w.translation,w.en)
+  if(w.baseId!==undefined)assert(position.get(w.baseId)<position.get(w.i),w.en)
+ }
+ const ids=new Set()
+ for(const [g,m,group] of modules){
+  const tag='Spotlight '+g+' · '+(m?'Модуль '+m:'Вводный раздел')
+  for(const id of group){
+   ids.add(id)
+   assert(entries[id].books.includes(tag),entries[id].en+' '+tag)
+  }
+ }
+ assert.equal(modules.reduce((n,[,,group])=>n+group.length,0),588)
+ assert.equal(ids.size,546)
+ for(const en of ['minus','equals','calendar','throat','soldier','cereal','yoghurt'])assert(byName(en))
+ const tiles=new Set()
+ for(const w of entries.filter(w=>w.artFile)){
+  const path='art/'+w.artFile+'.webp'
+  assert(cached.includes(path)&&w.artSlot<w.artSize**2)
+  tiles.add(w.artFile+':'+w.artSlot)
+ }
+ assert.equal(tiles.size,140)
+ assert(cached.includes('edition.js'))
+ for(const name of ['bowl','piece','slice','glass','cup','bottle','pair']){
+  const w=byName(name),phrase=byName('a '+name+' of')
+  assert.equal(phrase.baseId,w.i)
+  assert(!M.alternatives(w.i,[w.i,phrase.i],entries).includes(phrase.i))
+  const p=profile()
+  p.known=entries.map(w=>w.i).filter(i=>i!==w.i&&i!==phrase.i)
+  assert.deepEqual(M.nextWords(p,ordered,10),[w.i])
+  p.known.push(w.i)
+  assert.deepEqual(M.nextWords(p,ordered,10),[phrase.i])
+ }
+ click('book')
+ function search(value){
+  nodes['#q'].oninput({target:{value}})
+  return Array.from(run('filtered.map(w=>w.en)'))
+ }
+ assert.deepEqual(search('Bowl'),['bowl','a bowl of'])
+ assert.equal(search('МИСКА')[0],'bowl')
+ assert.equal(search('БОУЛинг')[0],'bowl')
+ assert.equal(search('Yogurt')[0],'yoghurt')
+ assert.equal(search('March')[0],'March')
+ assert.equal(search('IT')[0],'IT')
+ assert.equal(search('it')[0],'it')
+ click('detail:1500')
+ assert(nodes.dialog.innerHTML.includes('БОУЛинг')&&nodes.dialog.innerHTML.includes('detail:1162'))
+ click('detail:1162')
+ assert(nodes.dialog.innerHTML.includes('detail:1500')&&nodes.dialog.innerHTML.includes('Миска хлопьев.')&&!nodes.dialog.innerHTML.includes('soup'))
+ click('close')
+ click('paste')
+ nodes['#list'].value='Bowl, a bowl of, piece, slice, yogurt, yoghurt, fine, thanks, UK'
+ click('parse');nodes['#match button'].onclick()
+ assert.equal(run("db.picked.map(i=>words[i].en).join('|')"),'bowl|a bowl of|piece|slice|yoghurt|fine, thanks|the UK')
+ const type=(en,input,ok)=>{
+  run('spellStart(['+byName(en).i+'])')
+  nodes['#entry'].value=input;nodes['#typing'].hidden=false
+  nodes['#typing'].onsubmit({preventDefault(){}})
+  assert.equal(run('db.writing.at(-1).ok'),ok,en+' = '+input)
+  click('spellNext')
+ }
+ type('bowl','Bowl',true)
+ type('a bowl of','bowl',false)
+ assert(nodes['#result'].innerHTML.includes('фраза целиком'))
+ type('a bowl of','a   bowl of',true)
+ type('bowl','a bowl of',false)
+ type('read','reed',false)
+ type('yoghurt','yogurt',true)
+ type('fine, thanks','fine thanks',true)
+ type('it','IT',false)
+ type('March','march',false)
+ const utterances=[]
+ ctx.SpeechSynthesisUtterance=class{constructor(t){this.text=t}}
+ ctx.speechSynthesis={cancel(){},getVoices:()=>[{lang:'en-GB',localService:true}],speak:u=>utterances.push(u)}
+ run('for(const w of catalogue){speak(w.i);if(w.example)speak(w.i,false,w.example)}')
+ assert.equal(utterances.length,entries.length+674)
+ assert(utterances.every(u=>u.text.trim()&&u.lang==='en-GB'&&u.voice.localService&&u.rate===.85))
+ for(const t of ['bowl','a bowl of','A bowl of cereal.','reed','cloze','I T','P E','the U S A','it'])assert(utterances.some(u=>u.text===t),t)
+ delete ctx.speechSynthesis;delete ctx.SpeechSynthesisUtterance
+ console.log('PASS reference coverage, 140 drawings, standalone and phrase targets, dictation and 2282 speech requests')
+}
+// Simulate the same child opening the app at each scheduled checkpoint.
+clean()
+{
+ const ids=[1500,1162,1501,1157,1502,1158]
+ run('db.picked='+JSON.stringify(ids)+';save();dictionary()')
+ click('picked')
+ function complete(){
+  let count=0
+  while(run('db.session')){
+   assert(++count<150)
+   const q=run('db.session.queue[0]')
+   if(q.gap){click('gap');continue}
+   if(q.d===2)click('next')
+   else if(q.options){click('answer:'+q.id);click('correctNext')}
+   else{click('reveal');click('yes')}
+  }
+ }
+ complete()
+ assert.equal(run('db.log[0].events.length'),ids.length*7)
+ for(const [d,next] of [[1,3],[3,7],[7,14]]){
+  run('db=decodeLocal(localStorage.getItem(key));syncWords()')
+  // Shift only stored dates so today's real UI schedules the simulated day.
+  ctx.shift=run('Math.min(...Object.values(db.cards).map(c=>c.due))-day()')
+  run(`for(const c of Object.values(db.cards)){c.due-=shift;c.start-=shift;for(const t of c.tracks)t.due-=shift}
+       for(const l of db.log){l.day-=shift;for(const e of l.events)e.day-=shift}save();home()`)
+  assert.equal(run('day()-db.cards[1500].start'),d)
+  click('daily');assert(run('db.session.review&&db.session.queue.length===12&&db.session.queue[0].d===0'))
+  complete()
+  assert(run('Object.values(db.cards).every(c=>c.due===day()+'+(next-d)+')'))
+  assert.equal(run('firstRecall('+d+').filter(e=>e.ok).length'),ids.length)
+  click('stats');assert(nodes['#root'].innerHTML.includes('6 из 6 · 100%'))
+ }
+ assert(run('db.cards[1500].step===3&&db.cards[1162].step===3&&valid(db)'))
+ console.log('PASS headword and phrase lessons, D1 D3 D7 daily review, two directions and saved statistics')
+}
+clean()
+{
+ // An existing personal 'bowl' remains the child's card. Never assign its
+ // previous answers to the new, similarly named entry at 1500.
+ const old={v:1,auto:false,known:[1501],picked:[1500,98],log:[],cards:{},
+  custom:[{en:'bowl',ru:'миска',tip:'Моя миска'},{en:'owl',ru:'сова'}],
+  writing:[{day:1500,id:1500,ok:true}],dictation:{ids:[1500,1501],index:1,missed:[1500]},
+  draft:{size:5,ids:[1501],pool:[98,1501]}}
+ const s=M.begin([98,1500,1501])
+ while(s.queue.length)M.act(s,true,1500,false,1500)
+ M.finish(old,s,1500)
+ old.session=M.begin([1500,1501,98],true,old.cards,1501)
+ M.act(old.session,true,1500,false,1501)
+ old.session.queue[0].options=[1500,98,1501]
+ old.log[0].remaining=[1501];old.log[0].added=[1500]
+ for(let j=1;j<20;j++)old.log.push(structuredClone(old.log[0]))
+ ctx.oldData=old
+ for(const value of ['JSON.stringify(oldData)','encodeLocal(oldData)']){
+  run('db=decodeLocal('+value+');syncWords()')
+  assert(run('valid(db)&&db.catalogueSize===1608&&words[1608].custom&&words[1608].story==="Моя миска"'))
+  assert(run('!db.cards[1500]&&db.cards[1608].start===1500&&db.cards[98].due===1501'))
+  assert(run('db.log[0].remaining[0]===1609&&db.log[19].added[0]===1608&&db.log[1].events.some(e=>e.id===1608&&e.ms===1500)'))
+  assert(run('db.picked.join()==="1608,98"&&db.known[0]===1609&&db.writing[0].id===1608&&db.writing[0].day===1500'))
+  assert(run('db.draft.pool[1]===1609&&db.draft.ids[0]===1609&&db.dictation.missed[0]===1608'))
+  assert(run('db.session.active.every(a=>a.includes(1608)&&a.includes(1609))&&db.session.queue[0].options.join()==="1608,98,1609"'))
+  assert(run('db.session.tries[db.session.events[0].id+":0"]===1&&db.session.hits[db.session.events[0].id+":0"]===1'))
+  assert(run('!ambiguous(words[1500])&&JSON.stringify(decodeLocal(encodeLocal(db)))===JSON.stringify(db)'))
+ }
+ assert.throws(()=>run('decodeLocal(JSON.stringify({...oldData,picked:[1502]}))'))
+ assert.throws(()=>run('decodeLocal(JSON.stringify({...oldData,catalogueSize:2000}))'))
+ console.log('PASS private word migration, compressed and plain backups, drafts, dictation and paused review')
+}

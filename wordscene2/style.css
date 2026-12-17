@@ -238,3 +238,5 @@ progress::-moz-progress-bar{background:var(--accent)}
 .course progress{height:10px}
 #minutes+p{margin:10px 0;font-size:.92rem}
 @media(max-width:410px){.hero .primary svg{display:none}.hero .primary{padding-inline:13px}}
+
+.related{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-top:8px}.related .link{display:inline-flex;align-items:center;gap:5px;max-width:100%;overflow-wrap:anywhere}.related svg{width:18px;flex-shrink:0}

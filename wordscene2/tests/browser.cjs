@@ -15,7 +15,7 @@ async function inBrowser(){
   node.click()
  }
  for(let i=0;i<200&&!document.querySelector('[data-a="choose"]');i++)await delay(30)
- check(words.length===1500,'catalog')
+ check(words.length===1608,'catalog')
  db.auto=false
  const sizes=[[320,568],[375,667],[393,852]]
  const layout=async name=>{
@@ -29,6 +29,23 @@ async function inBrowser(){
  }
  await layout('home')
  check(document.querySelector('.hero [data-a="daily"]')?.textContent.includes('Начать занятие'),'daily action')
+ // Test the exact dictionary result on an empty profile without altering the lesson.
+ clickButton('book')
+ const search=document.querySelector('#q')
+ search.value='Bowl';search.dispatchEvent(new Event('input',{bubbles:true}))
+ check(filtered.map(x=>x.en).join('|')==='bowl|a bowl of','exact noun first')
+ clickButton('detail:1500')
+ const dialog=document.querySelector('dialog[open]')
+ const bowl=dialog.querySelector('.drawing img')
+ await bowl.decode()
+ check(bowl.naturalWidth>=1200&&bowl.src.includes('lessonA.webp')&&dialog.textContent.includes('БОУЛинг'),'bowl drawing')
+ await layout('bowl')
+ clickButton('detail:1162')
+ check(dialog.querySelector('details[open]')?.textContent.includes('Миска хлопьев.'),'phrase context')
+ check(dialog.querySelector('img')?.src.includes('/art/book'),'cereal drawing')
+ await layout('phrase')
+ clickButton('close')
+ clickButton('home')
  clickButton('paste')
  document.querySelector('#list').value='meat, frog, a hundred, new, birthday, jump, rice, twice, turn left, little'
  clickButton('parse')
@@ -95,11 +112,11 @@ async function inBrowser(){
  for(let i=0;i<100&&!navigator.serviceWorker.controller;i++)await delay(40)
  check(navigator.serviceWorker.controller,'no service worker')
  await fetch('/disable-files',{method:'POST'})
- for(const source of ['index.html','model.js','app.js','words.json','art/cues.png','art/book24.webp']){
+ for(const source of ['index.html','model.js','edition.js','art/lessonA.webp','art/lessonE.webp','app.js','words.json','art/cues.png','art/book24.webp']){
   const reply=await fetch('./'+source+'?qa=offline',{cache:'reload'})
   check(reply.ok&&(await reply.arrayBuffer()).byteLength>100,source+' offline')
  }
- return 'PASS Chrome 320/375/393, homework, hint, correction, progress, daily review to new set, replacement, resume and offline assets'
+ return 'PASS Chrome 320/375/393, bowl and a bowl of, homework, hint, correction, progress, daily review to new set, replacement, resume and offline assets'
 }
 async function smoke(){
  if(!chrome){console.log('SKIP Chrome is not installed');return}
