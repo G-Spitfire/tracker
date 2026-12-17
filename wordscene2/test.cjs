@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),M=r
 assert.equal(words.length,1500)
 assert.equal(new Set(words.map(w=>w.en)).size,words.length)
 assert(words.every(w=>w.theme&&w.en&&w.ru&&[2,3,4].includes(w.grade)))
-for(const n of [1,5,10,15,25,50,75,100]){
+for(const n of [1,2,3,4,5,6,7,10,15,25,34,50,75,100]){
  for(const mode of ['success','failure','mixed']){
   let s=M.begin(Array.from({length:n},(_,i)=>i))
   let learned=new Set()
@@ -12,11 +12,26 @@ for(const n of [1,5,10,15,25,50,75,100]){
    if(d===2)learned.add(id)
    assert(learned.has(id))
    M.act(s,mode==='success'||mode==='mixed'&&s.events.length%3===0,300,false,100)
-   assert(s.events.length<=9*n)
+   assert(s.events.length<=25*n,'bounded repair')
   }
   assert.equal(learned.size,n)
-  if(mode==='success')assert.equal(s.events.length,n*3)
-  if(mode==='failure')assert.equal(s.events.length,n*9)
+  if(mode==='success')assert.equal(s.events.length,n*7)
+  const core=s.events.filter(e=>e.pass>=1&&e.pass<=3)
+  assert.equal(core.length,6*n)
+  assert.equal(new Set(core.map(e=>[e.id,e.d,e.pass].join('/'))).size,6*n)
+  assert.equal(s.events.filter(e=>e.d===2).length,n)
+  assert.equal(s.phase,'done')
+  if(n>1)assert(!s.events.some((e,i,a)=>i&&e.id===a[i-1].id),'identical neighbours')
+  for(const id of s.ids){
+   const series=core.filter(e=>e.id===id)
+   assert.deepEqual(series.map(e=>e.d),[0,1,0,1,0,1])
+   assert.deepEqual(series.map(e=>e.pass),[1,1,2,2,3,3])
+  }
+  assert(s.events.slice(s.events.findIndex(e=>e.pass===3)).every(e=>e.pass>=3||e.bridge))
+  if(mode==='failure'){
+   assert.equal(s.events.length,n*13)
+   assert.equal(s.remaining.length,n)
+  }
   const db={cards:{},log:[]}
   M.finish(db,s,100)
   for(const t of [101,103,107,114,130]){
@@ -93,7 +108,7 @@ while(session.queue.length)M.act(session,session.events.length>0,200,false,7)
 M.finish(legacy,session,7)
 assert.deepEqual(legacy.cards[0].tracks.map(x=>x.due),[8,14])
 session=M.begin([0],true,legacy.cards,8)
-assert.deepEqual(session.queue,[{id:0,d:0}])
+assert.deepEqual(session.queue,[{id:0,d:0,pass:1}])
 M.act(session,true,200,false,8);M.finish(legacy,session,8)
 assert.deepEqual(legacy.cards[0].tracks.map(x=>x.due),[10,14])
 console.log('OK: 100 journey scenes, route, hidden answer hints, typed answers, backup, 2.0 migration, independent directions')
@@ -113,7 +128,7 @@ function nextGroup(okCount){
 assert.equal(nextGroup(0),3)
 assert.equal(nextGroup(4),5)
 assert.equal(nextGroup(5),7)
-for(const n of [10,50,100]){
+for(const n of [5,10,15,25,34,50,75,100]){
  run("db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()")
  run('begin(Array.from({length:'+n+'},(_,i)=>i))')
  let taps=0,last,consecutive=0
@@ -122,7 +137,11 @@ for(const n of [10,50,100]){
   if(q.id===last)consecutive++
   last=q.id
   if(q.d===2){click('next');taps++}
-  else if(q.d===0){click('reveal');click('yes');taps+=2}
+  else if(q.pass===3){
+   assert(!q.options);assert(!nodes['#controls'].innerHTML.includes('recallOK'))
+   click('reveal');click('yes');taps+=2
+  }
+  else if(!q.options){assert(nodes['#controls'].innerHTML.includes('recallOK'));click('recallOK');taps++}
   else{
    assert.equal(new Set(q.options.map(i=>words[i].ru)).size,4)
    assert(q.options.includes(q.id))
@@ -130,7 +149,7 @@ for(const n of [10,50,100]){
    run('advance(true)') // equivalent to the automatic feedback timer
   }
  }
- assert.equal(taps,n*4)
+ assert.equal(taps,n*9)
  assert.equal(consecutive,0)
  assert.equal(run("db.log[0].events.filter(x=>x.mode==='choice').length"),n)
  console.log(n+' words, no misses: '+taps+' presses, no immediate repeats')
@@ -141,12 +160,15 @@ for(let i=0;i<5;i++)click('next')
 for(let i=0;i<5;i++){click('reveal');click('yes')}
 click('answer:-1');click('no')
 assert(run("db.session.events.at(-1).mode==='choice'&&!db.session.events.at(-1).ok"))
-while(run('db.session.round===1')){
+click('pause');click('partial')
+assert.equal(run('db.session.ids.length'),5)
+assert.equal(run('Object.keys(db.cards).length'),0)
+while(run('db.session')){
  const q=run('db.session.queue[0]')
  if(q.options){click('answer:'+q.id);click('correctNext')}
  else {click('reveal');click('yes')}
 }
-click('pause');click('partial')
+assert.equal(run('db.log[0].events.filter(e=>e.pass===3).length'),10)
 assert.equal(run('Object.keys(db.cards).length'),5)
 assert.equal(run('db.picked.length'),5)
 assert(run('db.log[0].events.every(x=>db.cards[x.id])'))
@@ -186,15 +208,20 @@ run(`for(const w of words){
   const html=picture(w)
   if(!(w.story||w.scene)||!html||/undefined|NaN|Представь это в своей жизни|Закрой перевод ладонью/.test(html))throw Error(w.en)
   if(w.example&&!w.translation)throw Error('Translation missing: '+w.en)
-  if(w.plate>=0&&!illustration(w).includes('art/story'))throw Error('Picture missing: '+w.en)
+  const fresh=CueAtlas.indexOf(w.en)
+  if(fresh>=0){
+   if(!html.includes('art/cues.png')||!html.includes('left:-'+(fresh%4)*100+'%;top:-'+Math.floor(fresh/4)*100+'%'))throw Error(w.en)
+  }else if(w.plate>=0&&!illustration(w).includes('art/story'))throw Error('Picture missing: '+w.en)
   const hint=illustration(w,true)
   if(/<b|<h3|<svg|class="visual"/.test(hint))throw Error('Hint contains answer layer: '+w.en)
-  if(w.tile>=0){
+  if(w.en==='a hundred'){
+   if(hint.split('<span>').length!==101||!html.includes('10 × 10'))throw Error('incorrect hundred')
+  }else if(w.tile>=0&&fresh<0){
    const sheet=Math.floor(w.tile/36),slot=w.tile%36
    if(BookIndex[sheet][slot]!==w.en||!hint.includes('art/book'+sheet+'.webp')||
-      !hint.includes('left:-'+slot%6*100+'%;top:-'+Math.floor(slot/6)*100+'%'))throw Error('Wrong tile: '+w.en)
+      !hint.includes(cropPosition('book'+sheet,slot,6)))throw Error('Wrong tile: '+w.en)
    if(!!precisionCue(w)!==html.includes('class="mark"'))throw Error('Wrong mark: '+w.en)
-  }else if(w.plate<0&&!Lab.painted.includes(w.en))throw Error('Missing picture: '+w.en)
+  }else if(fresh<0&&w.plate<0&&!Lab.painted.includes(w.en))throw Error('Missing picture: '+w.en)
   if(w.original&&!w.symbol&&w.plate<0&&!preferredArt(w)&&!illustration(w).includes('<svg'))throw Error('SVG missing: '+w.en)
  }`)
 const cached=vm.runInNewContext(fs.readFileSync('sw.js','utf8')+';files',{self:{addEventListener(){}}})
@@ -310,9 +337,205 @@ console.log('PASS all 1,500 built-in words and phrases via homework import')
 clean()
 run('begin([words.findIndex(w=>w.en==="sixteen")])')
 assert(nodes['#reveal'].innerHTML.includes('class="mark">4 × 4<'))
-click('next');click('help')
+click('next');assert(run('db.session.queue[0].gap'));click('gap');click('help')
 assert(nodes['#reveal'].innerHTML.includes('art/book12.webp'))
 assert(!nodes['#reveal'].innerHTML.includes('class="mark"'))
 click('reveal');click('no')
 assert(run('db.session.events.at(-1).hint&&!db.session.events.at(-1).ok'))
 console.log('PASS hint for number cards hides digits and cannot earn independent credit')
+
+const priorities=["December","January","Japan","a hundred","adventure","afternoon","armchair","aunt","bath","beautiful","begin","believe","best friend","birthday","body","bone","bottle","brain","brave","breakfast","butterfly","cage","canteen","capital","cave","celebrate","chair","chicken","classmate","clever","climb","coffee shop","colourful","computer game","countryside","cream","cucumber","cupboard","daddy","desert","difficult","directions","dirty","dove","dry","duck","eleven","eraser","everyone","excited","expensive","fair","family tree","field","flower","fog","food","forget","free","friend","frog","funfair","gate","gloves","golden","greengrocer","hair","hairbrush","hall","ham","hamster","hare","healthy","hen","high","holiday","jug","juice","key","kite","laugh","lazy","learn","leg","lesson","lettuce","loaf","low","lunchtime","magician","make a snowman","map","market","meat","mirror","month","mosquito","mother","need","new","nice","noisy","noodles","nurse","nuts","oil","old","onion","orange colour","palace","paw","peacock","pencil","pepper","person","pineapple","playroom","polite","pork","postcard","postman","purple","queen","rain","rainbow","rainy","rhino","rice","rich","road","roof","rope","rug","safe","saucepan","school trip","school uniform","school year","science","scissors","seahorse","seaside","sentence","seven","sheep","sheet","ship","shopping list","shovel","silver","sky","so","soft","someone","special","squirrel","story","strawberry","suitcase","sunglasses","swan","swim","swimsuit","swing","table","team","test","thin","thirsty","thumb","thunder","today","toilet","tooth","toothbrush","toothpaste","toy","train set","tray","triangle","trip","trousers","trunk","turtle","twice","ugly","umbrella","understand","village","waiter","wardrobe","washing machine","watch","watermelon","wet","whale","white","window","woman","wonderful","word","work","world","worm","year","young","zoo"]
+assert.equal(priorities.length,207)
+for(const name of priorities){
+ const word=run('words.find(w=>w.en==='+JSON.stringify(name)+')')
+ assert(word&&word.cue&&word.story,name)
+}
+assert(cached.includes('art/cues.png'))
+assert(fs.readFileSync('art/cues.png').length>1000)
+assert.equal(run('new Set(CueAtlas).size'),16)
+assert.equal(run('words.filter(w=>w.cue&&w.cue.length>22).length'),0)
+assert(run("words.find(w=>w.en==='meat').story.includes('МИТя')"))
+assert(run("words.find(w=>w.en==='meat').cue==='МИТя'"))
+assert(run("words.find(w=>w.en==='watermelon').cue==='water + melon'"))
+assert(run("Object.keys(StudyCues).every(en=>words.find(w=>w.en===en)?.story===StudyCues[en][1])"))
+assert.equal(run("words.filter(w=>w.cue).length")>=663,true)
+assert(run("illustration(words.find(w=>w.en==='go straight')).includes('<svg')"))
+assert(run("words.filter(w=>w.example).length>=393"))
+assert(run("new Set(words.flatMap(w=>w.books).filter(b=>b.includes('Модуль'))).size===21"))
+console.log('PASS revised cues, hidden hint labels, 16 scene replacements, school modules')
+clean()
+run('begin([98,1,2,3,4,5,6,7,8,9])')
+let restore=false
+while(run('db.session')){
+ const q=run('db.session.queue[0]')
+ if(q.gap){click('gap');continue}
+ if(q.d===2){click('next');continue}
+ if(q.options){click('answer:'+q.id);click('correctNext');continue}
+ if(q.id===98&&q.d===0&&q.pass===3){
+  click('help');click('pause');click('home')
+  run("db=JSON.parse(localStorage.getItem(key));syncWords()")
+  click('resume');assert(run("hint"));click('reveal');click('no');restore=true
+ }else{click('reveal');click('yes')}
+}
+assert(restore)
+assert(run("!db.cards[98].pass && db.log[0].extra===1 && !db.log[0].remaining.length"))
+assert(run("db.log[0].events.find(e=>e.id===98&&e.d===0&&e.pass===3).hint"))
+assert(nodes['#root'].innerHTML.includes('9 из 10'))
+click('stats');assert(nodes['#root'].innerHTML.includes('9 из 10'))
+assert(run("valid(JSON.parse(localStorage.getItem(key)))"))
+console.log('PASS independent final, assistance survives resume, successful correction preserves final miss')
+for(const d of [0,1]){
+ const q=M.begin([0,1,2,3,4,5,6,7,8,9])
+ while(q.phase!=='final')M.act(q,true,100,false,100)
+ const target=q.queue.filter(x=>x.d===d).at(-1)
+ while(q.queue.length){const x=q.queue[0];M.act(q,x!==target,100,false,100)}
+ const t=q.events.findIndex(x=>x.id===target.id&&x.pass===3&&x.d===d)
+ const firstRetry=q.events.findIndex(x=>x.id===target.id&&x.pass===4)
+ assert(firstRetry-t>=3)
+ assert.equal(q.events.filter(x=>x.pass===4).length,2)
+ assert.equal(q.extra,1)
+}
+const previous={ids:[1,2],review:false,edition:23,hits:{},tries:{},queue:[{id:1,d:0},{id:2,d:0},{id:1,d:1},{id:2,d:1}],left:[],events:[]}
+while(previous.queue.length)M.act(previous,true,100,false,100)
+assert.equal(previous.events.length,4)
+console.log('PASS spaced last-position retries and a saved previous-version lesson')
+
+function matrix(M){
+let count=0,problems=[]
+for(let n=1;n<=100;n++)for(let mode of ['success','failure','mixed','cue','last','cumulative']){
+ let t=M.begin(Array.from({length:n},(_,i)=>i),false,null,100),prev,alerts=0
+ while(t.queue.length&&t.events.length<=25*n){
+  const q=t.queue[0]
+  if(prev===q.id&&!q.gap)problems.push([n,mode,'unsafe'])
+  if(prev===q.id&&n>1)alerts++
+  let ok=mode==='success'||mode==='mixed'&&t.events.length%3===0||mode==='cue'||mode==='last'&&!(t.queue.length===1&&t.phase==='final')||mode==='cumulative'&&q.id%5===1
+  prev=q.id
+  M.act(t,ok,50,mode==='cue'&&q.id%2===0&&q.pass===3,100)
+ }
+ if(alerts||t.events.length>n*25||mode==='failure'&&t.events.length!==n*13)problems.push([n,mode,alerts,t.events.length])
+ if(t.phase!=='done'||new Set(t.events.filter(e=>e.pass>=1&&e.pass<=3).map(e=>[e.id,e.d,e.pass].join())).size!==6*n)problems.push([n,mode,'didnt finish'])
+ count++
+}
+if(problems.length)throw Error(JSON.stringify(problems.slice(0,6)))
+return count
+}
+assert.equal(matrix(M),600)
+console.log('PASS 600 synthetic lessons across every size from 1 to 100')
+const topics={
+ "Знакомство и семья": [
+  "hello",
+  "good morning",
+  "nice to meet you",
+  "family",
+  "parents",
+  "family tree",
+  "brother",
+  "best friend"
+ ],
+ "Праздники и подарки": [
+  "birthday",
+  "present",
+  "Christmas",
+  "New Year",
+  "Victory Day",
+  "Russia Day"
+ ],
+ "Еда и покупки": [
+  "milk",
+  "meat",
+  "juice",
+  "chicken",
+  "fruit",
+  "shopping list",
+  "how much is it",
+  "money",
+  "price"
+ ],
+ "Обычный день и домашние дела": [
+  "get up",
+  "have breakfast",
+  "go to school",
+  "do homework",
+  "clean your room",
+  "wash the dishes",
+  "go to bed"
+ ],
+ "Игры, животные и увлечения": [
+  "toy",
+  "doll",
+  "pet",
+  "cat",
+  "rabbit",
+  "draw",
+  "ride a bike",
+  "play the piano",
+  "play football"
+ ],
+ "Школа и друзья": [
+  "school",
+  "friend",
+  "classmate",
+  "school uniform",
+  "English",
+  "maths",
+  "PE",
+  "IT",
+  "break",
+  "lesson"
+ ],
+ "Дом, комнаты и город": [
+  "bedroom",
+  "bathroom",
+  "kitchen",
+  "table",
+  "village",
+  "city",
+  "bus stop",
+  "museum"
+ ],
+ "Выходные и путешествия": [
+  "weekend",
+  "holiday",
+  "train",
+  "station",
+  "airport",
+  "go camping",
+  "school trip",
+  "return ticket"
+ ],
+ "Погода и времена года": [
+  "weather",
+  "wind",
+  "rain",
+  "snow",
+  "winter",
+  "summer",
+  "January",
+  "April",
+  "October"
+ ],
+ "Страны и столицы": [
+  "Russia",
+  "Moscow",
+  "the UK",
+  "London",
+  "the USA",
+  "Washington DC",
+  "Big Ben",
+  "the Kremlin",
+  "Red Square"
+ ],
+ "Сказки и фольклор": [
+  "fairy tale",
+  "story",
+  "poem",
+  "song",
+  "riddle",
+  "character",
+  "king",
+  "princess",
+  "dragon"
+ ]
+}
+for(const names of Object.values(topics))for(const word of names)assert(words.some(w=>w.en===word),word)
+console.log('PASS school reference lists')

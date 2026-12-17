@@ -1,0 +1,117 @@
+'use strict'
+// A local throwaway profile, no dependency install, no live child or network data.
+// The server serves only this application's static files on a random loopback port.
+const {spawn}=require('node:child_process')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http')
+const chrome=['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(x=>fs.existsSync(x))
+const rootDir=path.join(__dirname,'..')
+async function inBrowser(){
+ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+ const check=(flag,label)=>{if(!flag)throw Error(label)}
+ const clickButton=name=>{
+  const selector='[data-a="'+name+'"]'
+  const node=document.querySelector('dialog[open] '+selector)||document.querySelector('main '+selector)||document.querySelector('nav '+selector)
+  check(node&&!node.disabled,'missing '+name)
+  node.click()
+ }
+ for(let i=0;i<200&&!document.querySelector('[data-a="choose"]');i++)await delay(30)
+ check(words.length===1500,'catalog')
+ db.auto=false
+ const sizes=[[320,568],[375,667],[393,852]]
+ const layout=async name=>{
+  for(const [w,h] of sizes){
+   frameElement.width=w;frameElement.height=h
+   await delay(35)
+   check(innerWidth===w&&document.documentElement.scrollWidth<=w+1,name+' overflow '+w)
+   const action=document.querySelector('main .primary')
+   if(action)check(action.getBoundingClientRect().width>15,name+' invisible')
+  }
+ }
+ await layout('home')
+ clickButton('paste')
+ document.querySelector('#list').value='meat, frog, a hundred, new, birthday, jump, rice, twice, turn left, little'
+ clickButton('parse')
+ document.querySelector('#match button').click()
+ clickButton('picked')
+ check(db.session.ids.length===10&&db.session.queue[0].id===98,'list')
+ check(document.querySelector('main').textContent.includes('МИТя'),'memory cue')
+ const im=document.querySelector('.drawing img')
+ await im.decode()
+ check(im.naturalWidth>1000&&im.src.includes('cues.png'),'replacement art')
+ await layout('study')
+ clickButton('next');clickButton('pause');clickButton('home')
+ const old=JSON.stringify(db.session)
+ clickButton('resume')
+ check(old===JSON.stringify(db.session),'resume moved')
+ let actions=0,miss=false,layoutDone=false
+ while(db.session&&actions++<180){
+  const q=db.session.queue[0]
+  if(q.d===2){clickButton('next');continue}
+  if(q.options){
+   if(!layoutDone){await layout('choice');layoutDone=true}
+   clickButton('answer:'+q.id);clickButton('correctNext')
+  }else if(q.pass<3&&q.pass>0){
+   clickButton('recallOK')
+  }else{
+   if(q.pass===3&&q.d===0&&!miss){
+    await layout('final')
+    clickButton('help');clickButton('reveal');clickButton('no')
+    miss=true
+   }else{clickButton('reveal');clickButton('yes')}
+  }
+ }
+ check(miss&&!db.session&&db.log[0].extra===1&&document.querySelector('main').textContent.includes('9 из 10'),'result')
+ await layout('result')
+ clickButton('stats')
+ await layout('progress')
+ check(valid(JSON.parse(localStorage.getItem(key))),'storage')
+ await navigator.serviceWorker.ready
+ for(let i=0;i<100&&!navigator.serviceWorker.controller;i++)await delay(40)
+ check(navigator.serviceWorker.controller,'no service worker')
+ await fetch('/disable-files',{method:'POST'})
+ for(const source of ['index.html','model.js','app.js','words.json','art/cues.png','art/book24.webp']){
+  const reply=await fetch('./'+source+'?qa=offline',{cache:'reload'})
+  check(reply.ok&&(await reply.arrayBuffer()).byteLength>100,source+' offline')
+ }
+ return 'PASS Chrome 320/375/393, 10-word UI, resume, hint, correction, progress and offline assets'
+}
+async function smoke(){
+ if(!chrome){console.log('SKIP Chrome is not installed');return}
+ let offline=false,finish,fail
+ const result=new Promise((resolve,reject)=>{finish=resolve;fail=reject})
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ws-qa-'))
+ const server=http.createServer((req,res)=>{
+  const p=new URL(req.url,'http://127.0.0.1').pathname
+  const send=(type,body,code=200)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(body)}
+  if(p==='/')return send('text/html','<!doctype html><iframe width="375" height="667" src="/app/?run"></iframe>')
+  if(p==='/result'&&req.method==='POST'){
+   let body=''
+   req.on('data',d=>{if(body.length<500)body+=d})
+   req.on('end',()=>{send('text/plain','ok');body.startsWith('PASS ')?finish(body):fail(Error(body))})
+   return
+  }
+  if(p==='/disable-files'&&req.method==='POST'){offline=true;return send('text/plain','ok')}
+  if(!/^\/app\/(?:art\/)?[A-Za-z0-9._-]*$/.test(p)||offline)return send('text/plain','unavailable',503)
+  const name=p.slice(5)||'index.html'
+  const mime={html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',json:'application/json',png:'image/png',webp:'image/webp',svg:'image/svg+xml',webmanifest:'application/manifest+json',txt:'text/plain; charset=utf-8',md:'text/plain; charset=utf-8'}[name.split('.').pop()]
+  const src=path.join(rootDir,name)
+  if(!mime||!fs.existsSync(src))return send('text/plain','missing',404)
+  let data=fs.readFileSync(src)
+  if(req.url==='/app/?run')data=data.toString().replace('</body>','<script>('+inBrowser.toString()+')().catch(e=>"FAIL "+e.message).then(body=>fetch("/result",{method:"POST",body}))</script></body>')
+  return send(mime,data)
+ })
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+ const url='http://127.0.0.1:'+server.address().port+'/'
+ const proc=spawn(chrome,['--headless','--disable-gpu','--disable-background-networking','--no-first-run','--disable-dev-shm-usage','--user-data-dir='+dir,url],{stdio:'ignore'})
+ proc.on('error',fail);proc.on('exit',code=>fail(Error('Chrome exited '+code)))
+ const timer=setTimeout(()=>fail(Error('Timed out running browser test')),55000)
+ try{console.log(await result)}
+ finally{
+  clearTimeout(timer)
+  server.closeAllConnections();server.close()
+  if(proc.exitCode===null){proc.kill();await new Promise(r=>setTimeout(r,300))}
+  fs.rmSync(dir,{recursive:true,force:true,maxRetries:3})
+ }
+}
+if(require.main===module)smoke().catch(e=>{console.error(e.message);process.exitCode=1})
+module.exports=smoke

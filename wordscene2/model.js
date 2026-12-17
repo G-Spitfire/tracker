@@ -66,18 +66,7 @@ function batch(s){
  const recall=order(group,group[group.length-1]),recognition=order(group,recall[recall.length-1])
  s.queue.push(...group.map(id=>({id,d:2})),...recall.map(id=>({id,d:0})),...recognition.map(id=>({id,d:1})))
 }
-function begin(ids,review=false,cards=null,t=day()){
- const s={ids,left:[...ids],queue:[],hits:{},tries:{},review,events:[],edition:23}
- if(review){
-  s.left=[]
-  for(const d of [0,1]){
-   const active=ids.filter(id=>!cards||!cards[id]?.tracks||cards[id].tracks[d].due<=t)
-   s.queue.push(...order(active,s.queue[s.queue.length-1]?.id).map(id=>({id,d})))
-  }
- }else batch(s)
- return s
-}
-function act(s,ok,ms,hint=false,now=day()){
+function legacyAct(s,ok,ms,hint=false,now=day()){
  const {id,d}=s.queue.shift(),k=id+':'+d
  const pass=ok&&!hint
  s.events.push({id,d,ms,ok:pass,hint,day:now})
@@ -98,6 +87,126 @@ function act(s,ok,ms,hint=false,now=day()){
   if(i>0)s.queue.unshift(s.queue.splice(i,1)[0])
  }
 }
+
+// Saved lessons from earlier releases still use legacyAct and their existing queue.
+// New lessons always reach an independent mixed final, including on perfect runs.
+const last=a=>a[a.length-1]
+function begin(ids,review=false,cards=null,t=day()){
+ if(!ids.length||ids.length>100||new Set(ids).size!==ids.length)throw Error('Invalid lesson')
+ const s={ids:ids.slice(),left:review?[]:ids.slice(),queue:[],hits:{},tries:{},review,
+          events:[],edition:40,round:0,extra:0,started:t,phase:review?'review':'learn'}
+ if(review){
+  const active=d=>ids.filter(id=>!cards?.[id]?.tracks||cards[id].tracks[d].due<=t)
+  s.active=[active(0),active(1)]
+  series(s,s.active[0],0,1)
+  series(s,s.active[1],1,1)
+  s.total=s.queue.length
+ }else{
+  s.total=7*ids.length
+  introduce(s)
+ }
+ return s
+}
+// Random order within a direction. Prefer two other words at each boundary.
+// If only one item is left the UI inserts a short unrelated task before a repeat.
+function series(s,ids,d,pass){
+ const pool=mix(ids)
+ const tail=s.events.slice(-2).concat(s.queue.slice(-2)).slice(-2).map(x=>x.id)
+ while(pool.length){
+  let j=pool.findIndex(id=>!tail.includes(id))
+  if(j<0)j=pool.findIndex(id=>last(tail)!==id)
+  const id=pool.splice(Math.max(0,j),1)[0]
+  s.queue.push({id,d,pass,...(id===last(tail)?{gap:true}:{})})
+  tail.push(id);if(tail.length>2)tail.shift()
+ }
+}
+function pair(s,ids,pass){
+ series(s,ids,0,pass)
+ series(s,ids,1,pass)
+}
+function introduce(s){
+ const prev=s.group||[]
+ const right=s.events.filter(e=>e.pass===1&&e.d===0&&prev.includes(e.id)&&e.ok).length
+ const n=prev.length, target=!n?5:right===n?7:right/n<.7?3:5
+ const left=s.left.length
+ const count=left>target&&left-target<3?(left<6?left:left-3):target
+ s.group=s.left.splice(0,count)
+ s.round++
+ s.queue.push(...s.group.map(id=>({id,d:2,pass:0})))
+ pair(s,s.group,1)
+ // Group A comes back after the first checks for B. Flush the last group too.
+ if(prev.length)pair(s,prev,2)
+ if(!s.left.length)pair(s,s.group,2)
+}
+function finishSelection(s){
+ // Finish the introduced selection through the real final, never fake a result.
+ if(s.edition!==40||s.phase!=='learn'||!s.left.length||
+    s.queue.some(q=>q.d===2))return []
+ const rest=s.left.splice(0)
+ s.ids=s.ids.filter(id=>!rest.includes(id))
+ s.total=7*s.ids.length
+ pair(s,s.group,2)
+ return rest
+}
+function wrong(s,pass){
+ const seen=new Set()
+ return s.events.filter(e=>e.pass===pass&&e.d!==2&&!e.ok&&!seen.has(e.id)&&seen.add(e.id)).map(e=>e.id)
+}
+function nextPhase(s){
+ if(s.phase==='learn'){
+  if(s.left.length)return introduce(s)
+  s.phase='final'
+  return pair(s,s.ids,3)
+ }
+ const prev=(s.review?1:3)+s.extra
+ const hard=wrong(s,prev)
+ if(!hard.length||s.extra>=3){
+  s.remaining=hard
+  s.phase='done'
+  return
+ }
+ s.extra++
+ s.phase='repair'
+ // On scheduled reviews do not drill a direction before its own due date.
+ // When there are too few difficult words, use short intervening questions.
+ const before=s.events.slice(-2).map(e=>e.id)
+ const suitable=s.review?[...new Set(s.active.flat())]:s.ids
+ for(const d of [0,1]){
+  const pool=mix(s.review?hard.filter(id=>s.events.some(e=>e.id===id&&e.d===d&&e.pass===prev&&!e.ok)):hard)
+  while(pool.length){
+   let j=pool.findIndex(id=>!before.includes(id))
+   if(j<0)j=pool.findIndex(id=>id!==last(before))
+   const id=pool.splice(Math.max(j,0),1)[0]
+   const span=Math.min(2,suitable.length-1)
+   while(span>0&&before.slice(-span).includes(id)){
+    const filler=suitable.find(x=>x!==id&&!before.slice(-span).includes(x))
+    if(filler===undefined)break
+    const direction=s.review&&!s.active[0].includes(filler)?1:0
+    s.queue.push({id:filler,d:direction,pass:-1,bridge:true,block:s.extra})
+    before.push(filler);if(before.length>2)before.shift()
+   }
+   s.queue.push({id,d,pass:prev+1,...(last(before)===id?{gap:true}:{})})
+   before.push(id);if(before.length>2)before.shift()
+  }
+ }
+}
+function act(s,ok,ms,hint=false,now=day()){
+ if(s.edition!==40)return legacyAct(s,ok,ms,hint,now)
+ const q=s.queue.shift()
+ const {id,d,pass}=q
+ const success=!!ok&&!hint
+ s.events.push({id,d,pass,day:now,ms,ok:success,hint,...(q.bridge?{bridge:true,block:q.block}:{})})
+ if(d!==2&&!q.bridge){
+  const key=id+':'+d
+  s.tries[key]=(s.tries[key]||0)+1
+  s.hits[key]=success?(s.hits[key]||0)+1:0
+ }
+ if(!s.queue.length)nextPhase(s)
+}
+function measured(s,id,d){
+ return s.events.find(e=>e.id===id&&e.d===d&&(s.edition!==40||e.pass===(s.review?1:3)))
+}
+
 // Related translations should never compete in the same multiple choice question.
 // Keep synonyms and interchangeable answers out of the same question.
 const similarGroups=[
@@ -210,19 +319,29 @@ function alternatives(id,ids,words){
  return mix(options)
 }
 function finish(db,s,t=day()){
+ const added=s.ids.filter(id=>!db.cards[id]&&!s.review)
  for(const id of s.ids){
-  const r=db.cards[id]||{start:s.events.find(e=>e.id===id)?.day??t,step:0,due:t}
+  const r=db.cards[id]||{start:s.edition===40?t:s.events.find(e=>e.id===id)?.day??t,step:0,due:t}
   const tracks=r.tracks||[0,1].map(()=>({step:r.step,due:r.due}))
   const attempts=[]
   for(const d of [0,1]){
-   const first=s.events.find(e=>e.id===id&&e.d===d)
+   const first=measured(s,id,d)
    if(!first)continue
    const x=tracks[d]
-   attempts.push(first.ok)
-   if(!first.ok){x.step=0;x.due=t+1}
+   const good=first.ok&&!first.hint&&(s.edition!==40||!first.initialShown)
+   attempts.push(good)
+   if(!good){x.step=0;x.due=t+1}
    else if(x.due<=t){
     if(s.review)x.step=Math.min(5,x.step+1)
     x.due=t+[1,2,4,7,16,30][x.step]
+    // Protect the two recall checkpoints even if a missed day shifts the schedule.
+    // Answering a manually launched early practice still cannot advance a track.
+    if(s.edition===40&&d===0){
+     for(const delta of [7,30]){
+      const date=r.start+delta
+      if(t<date&&date<x.due)x.due=date
+     }
+    }
    }
   }
   r.tracks=tracks
@@ -231,9 +350,9 @@ function finish(db,s,t=day()){
   r.pass=attempts.length>0&&attempts.every(Boolean)
   db.cards[id]=r
  }
- db.log.push({day:t,review:s.review,events:s.events,edition:s.edition||21})
+ db.log.push({day:t,review:s.review,events:s.events,edition:s.edition||21,...(s.edition===40?{remaining:s.remaining||[],extra:s.extra,added}:{} )})
  db.session=null
 }
-return {catalog,day,begin,act,finish,mix,alternatives}
+return {catalog,day,begin,act,finish,mix,alternatives,finishSelection,measured,wrong}
 })()
 if(typeof module!=='undefined')module.exports=Model

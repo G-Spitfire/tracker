@@ -101,15 +101,43 @@ function precisionCue(w){
  if(/^\d+$/.test(w.ru))return marks[w.en]||w.symbol
  return marks[w.en]||''
 }
+// Pixel boundaries of the two irregular original sheets (1254 × 1254).
+// Use the measured rectangle, not the next picture's edge.
+function cropPosition(file,slot,size){
+ const row=Math.floor(slot/size), col=slot%size
+ const ys=file==='book24'?[0,223,434,642,838,1033,1254]:
+          file==='book6'?[0,209,418,627,836,1019,1254]:null
+ if(!ys)return 'width:'+size*100+'%;height:'+size*100+'%;left:-'+col*100+'%;top:-'+row*100+'%'
+ const xs=file==='book24'?[
+  [0,252,484,709,912,1086,1254],[0,235,430,649,848,1061,1254],
+  [0,230,420,629,848,1047,1254],[0,210,416,626,845,1047,1254],
+  [0,211,414,627,842,1048,1254],[0,211,414,626,836,1048,1254]
+ ][row]:[0,209,418,627,836,1045,1254]
+ const w=xs[col+1]-xs[col],height=ys[row+1]-ys[row]
+ return 'width:'+125400/w+'%;height:'+125400/height+'%;left:-'+100*xs[col]/w+'%;top:-'+100*ys[row]/height+'%'
+}
+function drawMark(w,mark){
+ if(!mark)return ''
+ const arrows={'turn left':'M18 21V10H4M10 4L4 10L10 16','turn right':'M6 21V10H20M14 4L20 10L14 16',
+  'go straight':'M12 21V3M5 10L12 3L19 10', straight:'M12 21V3M5 10L12 3L19 10',
+  left:'M21 12H3M10 5L3 12L10 19', right:'M3 12H21M14 5L21 12L14 19'}
+ const path=arrows[w.en]
+ return '<b class="mark">'+(path?'<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>':h(mark))+'</b>'
+}
 function illustration(w,recall=false){
- if(w.tile>=0||w.plate>=0){
-  const book=w.tile>=0,index=book?w.tile:w.plate,size=book?6:4
-  const slot=index%(size*size),file=(book?'book':'story')+Math.floor(index/(size*size))
+ const index4=CueAtlas.indexOf(w.en)
+ if(!w.custom&&w.en==='a hundred'){
+  return '<div class="drawing hundred" role="img" aria-label="Ряды фишек"><div class="dots">'+
+    '<span></span>'.repeat(100)+'</div>'+drawMark(w,recall?'':'10 × 10')+'</div>'
+ }
+ if(!w.custom&&(index4>=0||w.tile>=0||w.plate>=0)){
+  const fresh=index4>=0,book=w.tile>=0,index=fresh?index4:book?w.tile:w.plate,size=fresh?4:book?6:4
+  const slot=index%(size*size),file=fresh?'cues':(book?'book':'story')+Math.floor(index/(size*size))
   const mark=recall?'':precisionCue(w)
-  const pos='width:'+size*100+'%;height:'+size*100+'%;left:-'+slot%size*100+'%;top:-'+Math.floor(slot/size)*100+'%'
+  const pos=cropPosition(file,slot,size)
   return '<div class="drawing" role="img" aria-label="Рисунок для запоминания'+(mark?' · '+h(mark):'')+'">'+
-   '<i><img alt="" data-art="'+w.i+'" data-hint="'+Number(recall)+'" src="art/'+file+'.webp" style="'+pos+'"></i>'+
-   (mark?'<b class="mark">'+h(mark)+'</b>':'')+'</div>'
+   '<i><img alt="" data-art="'+w.i+'" data-hint="'+Number(recall)+'" src="art/'+file+(fresh?'.png':'.webp')+'" style="'+pos+'"></i>'+
+   drawMark(w,mark)+'</div>'
  }
  const i=Lab.painted.indexOf(w.en)
  if(i>=0&&preferredArt(w))return '<div class="artFrame" role="img" aria-label="Рисунок для запоминания" style="background-position:'+i%2*100+'% '+Math.floor(i/2)*100/3+'%"></div>'
