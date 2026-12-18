@@ -14,7 +14,7 @@ async function inBrowser(){
   check(node&&!node.disabled,'missing '+name)
   node.click()
  }
- for(let i=0;i<200&&!document.querySelector('[data-a="choose"]');i++)await delay(30)
+ for(let i=0;i<200&&!document.querySelector('[data-a="daily"]');i++)await delay(30)
  check(words.length===1608,'catalog')
  db.auto=false
  const sizes=[[320,568],[375,667],[393,852]]
@@ -24,16 +24,42 @@ async function inBrowser(){
    await delay(35)
    check(innerWidth===w&&document.documentElement.scrollWidth<=w+1,name+' overflow '+w)
    const action=document.querySelector('main .primary')
-   if(action)check(action.getBoundingClientRect().width>15,name+' invisible')
+   if(action){
+    const rect=action.getBoundingClientRect()
+    check(rect.width>15,name+' invisible')
+    if(name==='home'||name==='study'||name==='final')check(rect.bottom<=h+1,name+' action below screen '+w)
+   }
+   for(const selector of ['.page','.wordlist','.hometext','.chartCard','.cardContent','dialog[open]']){
+    const el=document.querySelector(selector)
+    if(el)check(el.scrollWidth<=el.clientWidth+2,name+' '+selector+' clipped '+w)
+   }
   }
  }
  await layout('home')
- check(document.querySelector('.hero [data-a="daily"]')?.textContent.includes('Начать занятие'),'daily action')
+ check(document.querySelector('.home [data-a="daily"]')?.textContent.includes('Начать урок'),'daily action')
+ check(!document.querySelector('main [data-a="paste"],main [data-a="choose"]'),'home clutter')
+ check(document.querySelector('nav [aria-current="page"]').dataset.a==='home','selected tab')
+ clickButton('settings');clickButton('how');clickButton('mini');clickButton('next')
+ check(!document.querySelector('[data-a="gap"]')&&!db.session,'walkthrough isolation')
+ clickButton('endMini');clickButton('stats')
+ check(document.querySelector('.empty')&&!document.querySelector('.overview'),'no invented history')
+ clickButton('home')
  // Test the exact dictionary result on an empty profile without altering the lesson.
  clickButton('book')
+ await layout('dictionary')
+ check(document.querySelector('.wordrow .drawing').clientHeight>=50,'illustration in word list')
+ check(document.querySelector('#pick').hidden,'empty tray')
+ clickButton('filters')
+ document.querySelector('#grade').value='3'
+ clickButton('apply')
+ check(grade==='3'&&filtered.length>0&&filtered.length<1608,'grade filter')
+ clickButton('filters');clickButton('resetFilters')
  const search=document.querySelector('#q')
  search.value='Bowl';search.dispatchEvent(new Event('input',{bubbles:true}))
  check(filtered.map(x=>x.en).join('|')==='bowl|a bowl of','exact noun first')
+ clickButton('select')
+ check(!document.querySelector('#pick').hidden&&db.picked.length===2,'select both')
+ clickButton('unpick')
  clickButton('detail:1500')
  const dialog=document.querySelector('dialog[open]')
  const bowl=dialog.querySelector('.drawing img')
@@ -45,7 +71,7 @@ async function inBrowser(){
  check(dialog.querySelector('img')?.src.includes('/art/book'),'cereal drawing')
  await layout('phrase')
  clickButton('close')
- clickButton('home')
+ clickButton('clearQuery')
  clickButton('paste')
  document.querySelector('#list').value='meat, frog, a hundred, new, birthday, jump, rice, twice, turn left, little'
  clickButton('parse')
@@ -82,6 +108,17 @@ async function inBrowser(){
  await layout('result')
  clickButton('stats')
  await layout('progress')
+ const bars=document.querySelectorAll('.hitarea:first-of-type rect')
+ check(bars.length===3&&getComputedStyle(bars[0]).fill==='rgb(8, 102, 85)','bar visibility')
+ check(document.querySelector('.calendar-grid .today')&&document.querySelector('.ring b').textContent==='0%','actual calendar and course')
+ clickButton('lines')
+ check(document.querySelectorAll('.hitarea circle').length===2,'no invented future checks')
+ document.querySelector('[data-a="point:0"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))
+ check(document.querySelector('dialog').textContent.includes('9 из 10'),'open final results')
+ clickButton('close');clickButton('bars')
+ clickButton('growth')
+ check(document.querySelector('dialog .svgchart'),'inspect trend')
+ clickButton('close')
  check(valid(JSON.parse(localStorage.getItem(key))),'storage')
  // Move only this temporary profile one day forward. The same home button now
  // starts with recall, then hands off to a new set without a size picker.
@@ -112,11 +149,11 @@ async function inBrowser(){
  for(let i=0;i<100&&!navigator.serviceWorker.controller;i++)await delay(40)
  check(navigator.serviceWorker.controller,'no service worker')
  await fetch('/disable-files',{method:'POST'})
- for(const source of ['index.html','model.js','edition.js','art/lessonA.webp','art/lessonE.webp','app.js','words.json','art/cues.png','art/book24.webp']){
+ for(const source of ['index.html','model.js','edition.js','art/lessonA.webp','art/lessonE.webp','font-400.woff','font-700.woff','app.js','words.json','art/cues.png','art/book24.webp']){
   const reply=await fetch('./'+source+'?qa=offline',{cache:'reload'})
   check(reply.ok&&(await reply.arrayBuffer()).byteLength>100,source+' offline')
  }
- return 'PASS Chrome 320/375/393, bowl and a bowl of, homework, hint, correction, progress, daily review to new set, replacement, resume and offline assets'
+ return 'PASS Chrome 320/375/393, mini, filters, bowl, phrase, homework, hint, corrections, charts, daily review, replacement, resume and offline assets'
 }
 async function smoke(){
  if(!chrome){console.log('SKIP Chrome is not installed');return}
@@ -136,7 +173,7 @@ async function smoke(){
   if(p==='/disable-files'&&req.method==='POST'){offline=true;return send('text/plain','ok')}
   if(!/^\/app\/(?:art\/)?[A-Za-z0-9._-]*$/.test(p)||offline)return send('text/plain','unavailable',503)
   const name=p.slice(5)||'index.html'
-  const mime={html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',json:'application/json',png:'image/png',webp:'image/webp',svg:'image/svg+xml',webmanifest:'application/manifest+json',txt:'text/plain; charset=utf-8',md:'text/plain; charset=utf-8'}[name.split('.').pop()]
+  const mime={woff:'font/woff',html:'text/html; charset=utf-8',js:'application/javascript',css:'text/css',json:'application/json',png:'image/png',webp:'image/webp',svg:'image/svg+xml',webmanifest:'application/manifest+json',txt:'text/plain; charset=utf-8',md:'text/plain; charset=utf-8'}[name.split('.').pop()]
   const src=path.join(rootDir,name)
   if(!mime||!fs.existsSync(src))return send('text/plain','missing',404)
   let data=fs.readFileSync(src)

@@ -550,7 +550,7 @@ console.log('PASS school reference lists')
 // Today's route, as used from the home screen. Keep the two manual selections
 // separate from each other and from the automatically chosen new words.
 clean()
-assert(nodes['#root'].innerHTML.includes('Начать занятие'))
+assert(nodes['#root'].innerHTML.includes('Начать урок'))
 assert.equal(run('course.length'),1608)
 assert.equal(run('new Set(course.map(w=>w.i)).size'),1608)
 assert.equal(run('planToday().ids.length'),10)
@@ -886,3 +886,95 @@ clean()
  assert.throws(()=>run('decodeLocal(JSON.stringify({...oldData,catalogueSize:2000}))'))
  console.log('PASS private word migration, compressed and plain backups, drafts, dictation and paused review')
 }
+
+// The walkthrough never changes an existing lesson, including a paused one.
+{
+ clean()
+ click('stats')
+ assert(nodes['#root'].innerHTML.includes('Всё впереди'))
+ assert(!nodes['#root'].innerHTML.includes('chartCard'))
+ click('home');click('daily');click('next');click('pause');click('home')
+ const saved=run('localStorage.getItem(key)')
+ const state=run('JSON.stringify(db)')
+ click('settings');click('how');click('mini')
+ let tasks=0
+ while(run('sampleSession')){
+  const q=run('sampleSession.queue[0]')
+  assert(!q.gap&&++tasks<10&&!nodes['#root'].innerHTML.includes('Передышка'))
+  if(q.d===2)click('next')
+  else if(q.options){click('answer:'+q.id);click('correctNext')}
+  else {click('reveal');click('yes')}
+ }
+ assert.equal(tasks,7)
+ assert(nodes['#root'].innerHTML.includes('Пример пройден'))
+ assert.equal(run('JSON.stringify(db)'),state)
+ assert.equal(run('localStorage.getItem(key)'),saved)
+ click('home');click('resume')
+ assert.equal(run('db.session.events.length'),1)
+}
+console.log('PASS isolated one-word walkthrough, all three rounds, no intermissions, resume real lesson')
+
+{
+ clean()
+ const t=M.day(),profile5=run('db')
+ const study=(ids,day,review=false)=>{
+  const s=M.begin(ids,review,null,day)
+  while(s.queue.length){
+   const q=s.queue[0]
+   M.act(s,!(q.id===2&&q.d===1&&q.pass===3),1000,false,day)
+  }
+  M.finish(profile5,s,day)
+ }
+ study([0,1,2],t-1)
+ study([3,4],t-1)
+ run('save()')
+ click('stats')
+ assert(run('currentSet()===db.log[1]'))
+ click('sets');click('set:1')
+ assert(run('currentSet()===db.log[0]'))
+ assert.equal(run('retention(currentSet())[0].data[1].right'),2)
+ assert.equal(run('retention(currentSet())[1].data[0].n'),0)
+ click('lines');assert(run("rateMode==='lines'"))
+ click('point:3');assert(nodes.dialog.innerHTML.includes('впереди'))
+ click('close');click('bars')
+ const unmodified=run('JSON.stringify(db)')
+ click('growth');click('close')
+ assert.equal(run('JSON.stringify(db)'),unmodified)
+ click('book');nodes['#q'].oninput({target:{value:'mug'}})
+ assert(nodes['#results'].innerHTML.includes('Пора повторить'))
+ assert(!nodes['#results'].innerHTML.includes('кружка'))
+ click('detail:0');assert(!nodes.dialog.innerHTML.includes('кружка'))
+ click('preview:0');assert(nodes.dialog.innerHTML.includes('кружка'))
+ click('close')
+ run('db=decodeLocal(localStorage.getItem(key));syncWords()')
+ assert(run('previewed(0)&&valid(db)'))
+ click('home');click('daily');finishUI()
+ assert(run('db.cards[0].due===day()+1&&db.cards[0].step===0&&db.cards[1].step===1'))
+ for(const d of [0,1]){
+  assert(run('!Model.firstRecall(db,1,'+d+').some(e=>e.id===0)'))
+  assert.equal(run('retention(db.log[0])[1].data['+d+'].n'),2)
+  assert.equal(run('retention(db.log[0])[1].data['+d+'].right'),2)
+ }
+ assert(run('valid(decodeLocal(encodeLocal(db)))'))
+ assert(!run('valid({...db,preview:{ids:[-1],day:day()}})'))
+}
+console.log('PASS changing sets, both directions, missing vs zero, preview exclusion across reload, streaks and dates')
+
+{
+ clean()
+ run(`db.custom=[{en:'example word',ru:'своё слово'}];syncWords()
+ for(const k of [0,1,3,7]){
+  const t=day()-7+k,s=Model.begin([0,catalogue.length],k>0,null,t)
+  while(s.queue.length)Model.act(s,true,1000,false,t)
+  Model.finish(db,s,t)
+ }
+ save()`)
+ assert.equal(run('growthSeries()[29]'),1)
+ assert.equal(run('growthSeries()[22]'),0)
+ assert.equal(run('mastered(db.cards)'),1)
+ assert.equal(run('retention(db.log[0])[2].data[0].right'),2)
+ click('stats')
+ assert(!/NaN|undefined|Infinity/.test(nodes['#root'].innerHTML))
+ assert(nodes['#root'].innerHTML.includes('+1 за неделю'))
+}
+console.log('PASS course-only growth excludes private cards, retention includes them')

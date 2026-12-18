@@ -357,6 +357,8 @@ function finish(db,s,t=day()){
    const first=measured(s,id,d)
    if(!first)continue
    const x=tracks[d]
+   // Viewing a due card is practice. Keep the streak and retry tomorrow.
+   if(first.previewed){if(x.due<=t)x.due=t+1;continue}
    const good=first.ok&&!first.hint&&(s.edition!==40||!first.initialShown)
    attempts.push(good)
    if(!good){x.step=0;x.due=t+1}
@@ -385,14 +387,14 @@ function finish(db,s,t=day()){
  db.session=null
 }
 // One measurement rule for both the progress screen and the daily planner.
-function firstRecall(db,delay){
+function firstRecall(db,delay,direction=0){
  const seen=new Set(),out=[]
  for(const log of db.log)for(const e of log.events){
   if(e.bridge||e.day-db.cards[e.id].start!==delay||seen.has(e.id))continue
   if(delay>0&&e.d===2)seen.add(e.id)
-  if(e.d!==0)continue
+  if(e.d!==direction)continue
   seen.add(e.id)
-  if(!e.initialShown)out.push({...e,ok:e.ok&&!e.hint})
+  if(!e.initialShown&&!e.previewed)out.push({...e,ok:e.ok&&!e.hint})
  }
  return out
 }
@@ -452,13 +454,13 @@ function dailyPace(db,t){
  const lower={pace:paces[Math.max(0,index-1)],reason:'lighter'}
  const same={pace:size,reason:recent?'steady':'first'}
  const tests=db.log.filter(l=>l.scheduled&&l.day===t).flatMap(l=>l.events)
-  .filter(e=>e.day===t&&e.pass===1&&!e.initialShown)
+  .filter(e=>e.day===t&&e.pass===1&&!e.initialShown&&!e.previewed)
  // A large number of correct reverse translations must not hide weak recall.
  const scoresToday=[0,1].map(d=>tests.filter(e=>e.d===d)).filter(a=>a.length>=5).map(rate)
  if(scoresToday.some(n=>n<.6))return {...lower,reason:'practice'}
  if(scoresToday.some(n=>n<.8))return lower
  if(!recent||recent.day===t)return same
- const final=l=>l.events.filter(e=>e.pass===3&&e.d===0&&!e.initialShown)
+ const final=l=>l.events.filter(e=>e.pass===3&&e.d===0&&!e.initialShown&&!e.previewed)
  if(recent.added.length<recent.daily.target||(rate(final(recent))??1)<.8)return lower
  // Promotions require two complete sets at the current pace, including a real
  // next-day test of each set. An absent measurement never stands in for success.
