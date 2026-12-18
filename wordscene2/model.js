@@ -88,12 +88,34 @@ function legacyAct(s,ok,ms,hint=false,now=day()){
  }
 }
 
+// Keys belong to the built-in dictionary, never to the saved child profile.
+// A manual set keeps every requested word, including words with the same cue.
+const cueKey=w=>w.cue?.trim().toLowerCase()||''
+let cueIndex=[]
+function indexCues(words){cueIndex=words.map(cueKey)}
+function clashes(id,prev){return !!cueIndex[id]&&cueIndex[id]===cueIndex[prev]}
+function separateCues(ids){
+ const out=ids.slice()
+ for(let i=1;i<out.length;i++){
+  if(!clashes(out[i],out[i-1]))continue
+  const j=out.findIndex((v,k)=>k>i&&!clashes(v,out[i-1]))
+  if(j>0)out.splice(i,0,out.splice(j,1)[0])
+ }
+ return out
+}
+function nextIndex(pool,tail){
+ const prev=last(tail)
+ let j=pool.findIndex(id=>!tail.includes(id)&&!clashes(id,prev))
+ if(j<0)j=pool.findIndex(id=>!tail.includes(id))
+ if(j<0)j=pool.findIndex(id=>id!==prev)
+ return Math.max(0,j)
+}
 // Saved lessons from earlier releases still use legacyAct and their existing queue.
 // New lessons always reach an independent mixed final, including on perfect runs.
 const last=a=>a[a.length-1]
 function begin(ids,review=false,cards=null,t=day()){
  if(!ids.length||ids.length>100||new Set(ids).size!==ids.length)throw Error('Invalid lesson')
- const s={ids:ids.slice(),left:review?[]:ids.slice(),queue:[],hits:{},tries:{},review,
+ const s={ids:ids.slice(),left:review?[]:separateCues(ids),queue:[],hits:{},tries:{},review,
           events:[],edition:40,round:0,extra:0,started:t,phase:review?'review':'learn'}
  if(review){
   const active=d=>ids.filter(id=>!cards?.[id]?.tracks||cards[id].tracks[d].due<=t)
@@ -113,9 +135,7 @@ function series(s,ids,d,pass){
  const pool=mix(ids)
  const tail=s.events.slice(-2).concat(s.queue.slice(-2)).slice(-2).map(x=>x.id)
  while(pool.length){
-  let j=pool.findIndex(id=>!tail.includes(id))
-  if(j<0)j=pool.findIndex(id=>last(tail)!==id)
-  const id=pool.splice(Math.max(0,j),1)[0]
+  const id=pool.splice(nextIndex(pool,tail),1)[0]
   s.queue.push({id,d,pass,...(id===last(tail)?{gap:true}:{})})
   tail.push(id);if(tail.length>2)tail.shift()
  }
@@ -199,9 +219,7 @@ function nextPhase(s){
  for(const d of [0,1]){
   const pool=mix(s.review?hard.filter(id=>s.events.some(e=>e.id===id&&e.d===d&&e.pass===prev&&!e.ok)):hard)
   while(pool.length){
-   let j=pool.findIndex(id=>!before.includes(id))
-   if(j<0)j=pool.findIndex(id=>id!==last(before))
-   const id=pool.splice(Math.max(j,0),1)[0]
+   const id=pool.splice(nextIndex(pool,before),1)[0]
    const span=Math.min(2,suitable.length-1)
    while(span>0&&before.slice(-span).includes(id)){
     const filler=suitable.find(x=>x!==id&&!before.slice(-span).includes(x))
@@ -432,15 +450,14 @@ function course(catalogue){
 function nextWords(db,ordered,n,held=[]){
  const unavailable=new Set([...db.known,...db.picked,...(db.draft?.ids||[]),...held])
  const cues=new Set(),ids=[]
- const cue=w=>w.cue?.toLowerCase().trim()
- if(held.length)for(const w of ordered)if(held.includes(w.i)&&w.cue)cues.add(cue(w))
+ if(held.length)for(const w of ordered)if(held.includes(w.i)&&cueKey(w))cues.add(cueKey(w))
  for(const w of ordered){
   if(ids.length>=n)break
-  if(db.cards[w.i]||unavailable.has(w.i)||w.cue&&cues.has(cue(w)))continue
+  if(db.cards[w.i]||unavailable.has(w.i)||cues.has(cueKey(w)))continue
   // Don't test two versions of the same expression as two new facts in one lesson.
   if(w.baseId!==undefined&&!db.cards[w.baseId]&&!db.known.includes(w.baseId))continue
   ids.push(w.i)
-  if(w.cue)cues.add(cue(w))
+  if(cueKey(w))cues.add(cueKey(w))
  }
  return ids
 }
@@ -520,6 +537,6 @@ function dailyPlan(db,ordered,t=day()){
  }
  return {...plan,kind:'new',ids,reason:ids.length<target?'tail':added?'short':plan.reason}
 }
-return {catalog,day,begin,act,finish,mix,alternatives,finishSelection,measured,wrong,firstRecall,course,nextWords,dailyPlan,exchange,paces,minutes}
+return {catalog,day,cueKey,indexCues,begin,act,finish,mix,alternatives,finishSelection,measured,wrong,firstRecall,course,nextWords,dailyPlan,exchange,paces,minutes}
 })()
 if(typeof module!=='undefined')module.exports=Model

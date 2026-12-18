@@ -67,7 +67,7 @@ while(run('db.session')){
 assert(run('valid(JSON.parse(localStorage.getItem(key)))'))
 click('stats');assert(nodes['#root'].innerHTML.includes('100%'))
 click('book');click('pick:5');click('pick:6');click('picked');assert(run('db.session.ids.length===2'))
-click('pause');click('paste');ctx.document.querySelector('#list').value='mug, cat, hello, good morning, unknownword'
+click('pause');run('paste()');ctx.document.querySelector('#list').value='mug, cat, hello, good morning, unknownword'
 click('parse');assert(nodes['#match'].innerHTML.includes('unknownword'));nodes['#match button'].onclick();assert(run('db.picked.length===4'))
 assert(!run('valid({v:1})'))
 console.log('OK: 502 SVGs, screen + skip, lesson + pause, save, stats, multi-select, paste')
@@ -176,10 +176,10 @@ assert(run('valid(db)'))
 console.log('OK: adaptive groups, retry, partial completion and remaining selection')
 
 run("db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()")
-click('journey');assert.equal(run('tourIds([...stages]).length'),100)
+click('journey');assert.equal(run('stages.size'),0);click('allroutes');assert.equal(run('tourIds([...stages]).length'),100)
 click('tourStart');assert.equal(run('db.session.ids.length'),100)
 assert.equal(run('new Set(trail().map(w=>Journey.scene(w))).size'),100)
-click('pause');click('paste');ctx.document.querySelector('#list').value='IT, March, milk, Milk, how much is it?'
+click('pause');run('paste()');ctx.document.querySelector('#list').value='IT, March, milk, Milk, how much is it?'
 click('parse');nodes['#match button'].onclick();assert.equal(run('db.picked.map(i=>words[i].en).join("|")'),'IT|March|milk|how much is it')
 for(let w of words)assert(w.ru&&w.books&&w.theme)
 console.log('PASS new routes, unique SVGs, case-sensitive import, 100 words')
@@ -276,7 +276,7 @@ for(const count of [5,10,15,25,50,75,100]){
  click('resume');assert.equal(run('JSON.stringify(db.session)'),saved)
 }
 console.log('PASS selection through UI, saved draft, skip, reload and resume at all sizes')
-clean();click('paste')
+clean();run('paste()')
 nodes['#list'].value='1. IT, it, march, March, mug, Magpie, mug, Good morning!'
 click('parse');nodes['#ru0'].value='сорока';nodes['#tip0'].value='Птица украла четыре блестящие ложки.'
 nodes['#match button'].onclick()
@@ -304,7 +304,7 @@ assert(!run('valid({...db,custom:[]})'))
 clean()
 ctx.clone=custom;run('db=JSON.parse(clone);syncWords()')
 assert(run('valid(db)&&words[1608].ru==="сорока"'))
-clean();click('paste');nodes['#list'].value=words.slice(0,101).map(x=>x.en).join('\n');click('parse')
+clean();run('paste()');nodes['#list'].value=words.slice(0,101).map(x=>x.en).join('\n');click('parse')
 assert(nodes['#match'].innerHTML.includes('до 100'))
 run('spellStart(words.slice(0,100).map(w=>w.i))')
 for(let i=0;i<100;i++){typeNext();click('spellNext')}
@@ -333,7 +333,7 @@ const fullList=run('catalogue')
 for(let start=0;start<fullList.length;start+=100){
  clean()
  const block=fullList.slice(start,start+100)
- click('paste');nodes['#list'].value=block.map((w,i)=>(i+1)+'. '+w.en).join('\n')
+ run('paste()');nodes['#list'].value=block.map((w,i)=>(i+1)+'. '+w.en).join('\n')
  click('parse')
  assert(nodes['#match'].innerHTML.includes('Нашлось '+block.length+' из '+block.length),start+' — '+nodes['#match'].innerHTML.slice(0,200))
  nodes['#match button'].onclick()
@@ -788,7 +788,7 @@ clean()
  click('detail:1162')
  assert(nodes.dialog.innerHTML.includes('detail:1500')&&nodes.dialog.innerHTML.includes('Миска хлопьев.')&&!nodes.dialog.innerHTML.includes('soup'))
  click('close')
- click('paste')
+ run('paste()')
  nodes['#list'].value='Bowl, a bowl of, piece, slice, yogurt, yoghurt, fine, thanks, UK'
  click('parse');nodes['#match button'].onclick()
  assert.equal(run("db.picked.map(i=>words[i].en).join('|')"),'bowl|a bowl of|piece|slice|yoghurt|fine, thanks|the UK')
@@ -978,3 +978,40 @@ console.log('PASS changing sets, both directions, missing vs zero, preview exclu
  assert(nodes['#root'].innerHTML.includes('+1 за неделю'))
 }
 console.log('PASS course-only growth excludes private cards, retention includes them')
+
+{
+ clean()
+ click('book');click('journey')
+ assert.equal(run('stages.size'),0)
+ click('route:3');click('browse')
+ assert.equal(run('filtered.length'),10)
+ click('removeFilter:4')
+ assert.equal(run('filtered.length'),1608)
+ assert.equal(run('topicNames().length'),31)
+ run("pool=[10,138,16];pos=0;chosen=[];size=3;screening()")
+ click('add')
+ assert.equal(run('pool[pos]'),16)
+ clean()
+ run('begin([0,1399,16])')
+ assert.equal(run('db.session.group.join()'),'0,16,1399')
+ assert.equal(run('db.session.ids.join()'),'0,1399,16')
+ click('pause');click('home');click('book')
+ const snapshot=run('JSON.stringify(db.session)')
+ click('journey');click('route:0');click('tourStart')
+ assert.equal(run('JSON.stringify(db.session)'),snapshot)
+ click('close');clean()
+ run(`{
+  const s=Model.begin([0,16,483])
+  while(s.queue.length){
+   const q=s.queue[0]
+   Model.act(s,true,100,q.pass===3&&q.d===1&&q.id===16)
+  }
+  Model.finish(db,s);save()
+ }`)
+ click('stats')
+ assert(run("lastCheck(db.log[0]).difficult.join()==='16'"))
+ assert(nodes['#root'].innerHTML.split('moreStats')[0].includes('2 из 3'))
+ click('hardPractice')
+ assert(run("db.session.review&&db.session.ids.join()==='16'"))
+}
+console.log('PASS 5.1 collections, cue spacing, paused lesson, difficult words in both directions')
