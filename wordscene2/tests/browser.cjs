@@ -49,8 +49,21 @@ async function inBrowser(){
  await layout('dictionary')
  check(document.querySelector('.wordrow .drawing').clientHeight>=50,'illustration in word list')
  check(document.querySelector('#pick').hidden,'empty tray')
+ clickButton('journey')
+ check(!stages.size,'no automatic 100')
+ clickButton('route:0')
+ await layout('collection')
+ clickButton('browse')
+ check(filtered.length===10,'ten words')
+ clickButton('removeFilter:4')
+ clickButton('journey');clickButton('topics')
+ await layout('topics')
+ clickButton('topic:0')
+ check(filtered.length>0&&filtered.every(w=>w.theme===theme),'topic')
+ clickButton('removeFilter:1')
  clickButton('filters')
- document.querySelector('#grade').value='3'
+ await layout('filters')
+ clickButton('grade:3')
  clickButton('apply')
  check(grade==='3'&&filtered.length>0&&filtered.length<1608,'grade filter')
  clickButton('filters');clickButton('resetFilters')
@@ -72,7 +85,9 @@ async function inBrowser(){
  await layout('phrase')
  clickButton('close')
  clickButton('clearQuery')
- clickButton('paste')
+ document.querySelector('#q').onpaste({clipboardData:{getData:()=> 'meat, frog'},preventDefault(){}})
+ check(document.querySelector('#match').textContent.includes('2 из 2'),'paste in search')
+ document.querySelector('#list').dispatchEvent(new Event('input'))
  document.querySelector('#list').value='meat, frog, a hundred, new, birthday, jump, rice, twice, turn left, little'
  clickButton('parse')
  document.querySelector('#match button').click()
@@ -108,6 +123,9 @@ async function inBrowser(){
  await layout('result')
  clickButton('stats')
  await layout('progress')
+ check(document.querySelector('.lastScore').textContent.includes('9 из 10')&&!document.querySelector('.moreStats').open,'child score')
+ document.querySelector('.moreStats summary').click()
+ await layout('details')
  const bars=document.querySelectorAll('.hitarea:first-of-type rect')
  check(bars.length===3&&getComputedStyle(bars[0]).fill==='rgb(8, 102, 85)','bar visibility')
  check(document.querySelector('.calendar-grid .today')&&document.querySelector('.ring b').textContent==='0%','actual calendar and course')
@@ -153,7 +171,7 @@ async function inBrowser(){
   const reply=await fetch('./'+source+'?qa=offline',{cache:'reload'})
   check(reply.ok&&(await reply.arrayBuffer()).byteLength>100,source+' offline')
  }
- return 'PASS Chrome 320/375/393, mini, filters, bowl, phrase, homework, hint, corrections, charts, daily review, replacement, resume and offline assets'
+ return 'PASS Chrome 320/375/393, mini, filters, bowl, phrase, list, hint, corrections, charts, daily review, replacement, resume and offline assets'
 }
 async function smoke(){
  if(!chrome){console.log('SKIP Chrome is not installed');return}

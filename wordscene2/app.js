@@ -210,20 +210,64 @@ function home(){
   (action?'<div class="homeAction">'+action+'</div>':'')+'</div>')
 }
 
+// A chosen route is a temporary selection. Browsing a topic or dismissing
+// this sheet never edits the saved set, paused lesson or an active filter.
+const topicNames=()=>[...new Set(words.map(w=>w.theme))].sort((a,b)=>a.localeCompare(b,'ru'))
+function collectionTabs(topics){
+ return '<div class="collectionTabs">'+
+  btn('shortSets','По 10 слов','','',false,'aria-pressed="'+!topics+'"')+
+  btn('topics','Все темы','','',false,'aria-pressed="'+topics+'"')+'</div>'
+}
+function topics(){
+ const groups=new Map()
+ for(const w of words){
+  if(!groups.has(w.theme))groups.set(w.theme,[])
+  groups.get(w.theme).push(w)
+ }
+ popup('<h2>Подборки</h2>'+collectionTabs(true)+'<div class="routeList">'+topicNames().map((t,j)=>{
+  const group=groups.get(t)
+  return btn('topic:'+j,'<span>'+h(t)+'<small>'+fmt(group.length)+'</small></span>'+ic('go',20),'route topicRow')
+ }).join('')+'</div>')
+}
+function routeActions(){
+ const ids=tourIds([...stages])
+ if(!ids.length)return ''
+ return btn('browse','Список слов','quiet')+mainBtn('tourStart','Учить · '+ids.length)+
+  ib('routeOptions','filters','Варианты занятия')
+}
 function tour(){
- const ids=tourIds([...stages]),newIds=ids.filter(fresh)
- popup('<h2>Тематические подборки</h2><p>Выбрано подборок · '+stages.size+'. В каждой по 10 слов.</p>'+
- Journey.routes.map((r,j)=>btn('route:'+j,illustration(words.find(w=>w.en===routeArt[j]))+'<span>'+r+'<small>'+fmt(tourIds([j]).filter(fresh).length)+' без отметок</small></span>'+ic(stages.has(j)?'check':'plus'),'route '+(stages.has(j)?'on':''))).join('')+
- '<div class="section">'+btn('allroutes',stages.size===10?'Снять выбор':'Все 100 слов','link')+btn('browse','Список слов','link','',!ids.length)+'</div>'+
- btn('tourStart','Начать · '+ids.length,'primary wide','',!ids.length)+
- (newIds.length&&newIds.length!==ids.length?btn('onlyNew','Только новые · '+newIds.length,'soft wide'):'')+
- (newIds.length?btn('tourSelect','Отметить знакомые перед стартом','link wide'):''))
+ popup('<h2>Подборки</h2>'+collectionTabs(false)+
+  '<div class="routeTools"><span class="sm">Выбери подборки</span>'+btn('allroutes',stages.size===Journey.routes.length?'Снять выбор':'Выбрать все','link')+'</div>'+
+  '<div class="routeList">'+Journey.routes.map((r,j)=>{
+   const n=tourIds([j]).filter(fresh).length
+   const art=illustration(words.find(w=>w.en===routeArt[j]))
+   return btn('route:'+j,art+'<span>'+h(r)+'<small>'+(!n?'Все знакомы':newWords(n))+'</small></span><i class="routeMark">'+ic(stages.has(j)?'check':'plus',20)+'</i>','route','',false,'aria-pressed="'+stages.has(j)+'"')
+  }).join('')+'</div><div class="routeActions">'+routeActions()+'</div>')
+}
+function updateRoutes(){
+ const buttons=modal.querySelectorAll?.('.routeList .route')
+ if(!buttons)return
+ buttons.forEach((b,j)=>{
+  b.setAttribute('aria-pressed',String(stages.has(j)))
+  b.querySelector('.routeMark').innerHTML=ic(stages.has(j)?'check':'plus',20)
+ })
+ modal.querySelector('[data-a="allroutes"]').textContent=stages.size===Journey.routes.length?'Снять выбор':'Выбрать все'
+ modal.querySelector('.routeActions').innerHTML=routeActions()
+ document.activeElement?.closest?.('.route')?.scrollIntoView?.({block:'nearest'})
+}
+function routeOptions(){
+ const ids=tourIds([...stages]),n=ids.filter(fresh).length
+ popup('<h2>Варианты занятия</h2><p>'+fmt(ids.length)+' в подборке. '+(n?newWords(n)+'.':'Все слова уже знакомы.')+'</p>'+
+  mainBtn('tourStart','Учить все · '+ids.length)+
+  (n&&n!==ids.length?btn('onlyNew','Только новые · '+n,'soft wide'):'')+
+  (n?btn('tourSelect','Отметить знакомые','soft wide'):'')+
+  btn('shortSets','К подборкам','link wide'))
 }
 let sampleSession=null
 const activeLesson=()=>sampleSession||db.session
 function how(){
  popup('<h2>Как учить слова?</h2>'+
-  '<p>На главной нажми «Начать урок» или «Повторить». Готовый список из школы можно вставить в «Домашнее задание» в словаре.</p>'+
+  '<p>На главной нажми «Начать урок» или «Повторить». В словаре можно выбрать подборку, найти тему или вставить список слов прямо в поиск.</p>'+
   '<ol class="guide"><li>Послушай слово, повтори вслух и представь сцену.</li><li>Переведи в обе стороны. Если сомневаешься, нажми «Сверить».</li><li>В финале сравни свой ответ с карточкой. Отмечай «Верно», только если ответы совпали.</li></ol>'+
   '<p class="sm">Микрофон не нужен. Когда пора повторять, задание появится на главной.</p>'+
   mainBtn('mini',ic('play',17)+'Урок на одно слово')+'<p class="sm center">Пример без записи в прогресс</p>')
@@ -255,7 +299,7 @@ function sampleResult(){
 function choose(){
  if(![5,10,15,25,50,75,100].includes(size))size=10
  popup('<h2>Сколько слов?</h2><p>Начни с 10 незнакомых слов. Сначала по несколько слов, затем повтор и общий финал.</p><div class="sizes">'+[5,10,15,25,50,75,100].map(n=>btn('size:'+n,n,size===n?'selected':'')).join('')+'</div>'+
- btn('screen','Подобрать '+fmt(size),'primary wide')+btn('journey','Тематические подборки','quiet wide')+
+ btn('screen','Подобрать '+fmt(size),'primary wide') +
  (db.draft?.ids.length?btn('draft','Вернуться к подбору','link wide'):''))
 }
 let pool=[],chosen=[],pos=0,routePool=null
@@ -289,7 +333,8 @@ function startPicking(draft=null){
  pos=0;screening()
 }
 function screening(){
- while(pos<pool.length&&words[pool[pos]].cue&&chosen.some(i=>words[i].cue===words[pool[pos]].cue))pos++
+ const used=new Set(chosen.map(i=>Model.cueKey(words[i])).filter(Boolean))
+ while(pos<pool.length&&used.has(Model.cueKey(words[pool[pos]])))pos++
  if(chosen.length>=size||pos>=pool.length){
   if(chosen.length)return begin(chosen)
   return popup('<h2>Новых слов нет</h2><p>Знакомые слова доступны в словаре.</p>'+btn('book','В словарь','primary wide'))
@@ -641,25 +686,80 @@ function matchesHead(w,text,spelling=false){
  return norm(w.en)===value||(spelling?w.variants:w.lookups)?.some(a=>norm(a)===value)||false
 }
 const warmup=['bowl','mug','fox','tree','apple','frog','book','cake','dog','under','a bowl of','red','key','meat','smile']
-const hasFilters=()=>!!(grade||theme||book||statusFilter)
+let routeFilter=[]
+const activeFilters=()=>[grade&&grade+' класс',theme,book,statusFilter,
+ routeFilter.length===1?Journey.routes[routeFilter[0]]:routeFilter.length?'Подборки · '+routeFilter.length:'']
+const hasFilters=()=>activeFilters().some(Boolean)
 function dictionary(){
  if(statusFilter==='Выбрано'&&!db.picked.length)statusFilter=''
+ const active=activeFilters(),count=active.filter(Boolean).length
+ const chips=active.map((name,i)=>name?btn('removeFilter:'+i,'<span>'+h(name)+'</span>'+ic('x',16),'filterTag','Убрать фильтр '+h(name)):'').join('')
  show('book','<div class="booktop"><div class="top"><h1>Словарь</h1>'+
-  ib('filters','filters',hasFilters()?'Изменить фильтры':'Фильтры',hasFilters()?'active':'tint')+
+  btn('filters',ic('filters',19)+'Фильтры'+(count?' · '+count:''),'filterToggle '+(count?'primary':'tint'))+
   '</div><div class="find">'+ic('search',21)+'<input id="q" type="search" aria-label="Поиск по словарю" placeholder="Слово или перевод" autocomplete="off" value="'+h(query)+'">'+
-  ib('clearQuery','close','Очистить поиск','',18)+'</div><div class="quick"></div></div><div id="results" class="page wordlist"></div><div id="pick" class="tray" hidden></div>')
- $('#q').oninput=e=>{query=e.target.value;limit=40;results()}
+  ib('clearQuery','close','Очистить поиск','',18)+'</div><div class="quick"></div>'+
+  (count?'<div class="activeFilters">'+chips+(count>1?btn('resetFilters','Сбросить','link'):'')+'</div>':'')+
+  '</div><div id="results" class="page wordlist"></div><div id="pick" class="tray" hidden></div>')
+ const input=$('#q')
+ input.onpaste=e=>{
+  const text=e.clipboardData?.getData('text/plain')?.trim()
+  if(!text||!/[;,\n]/.test(text)||words.some(w=>matchesHead(w,text)))return
+  e.preventDefault()
+  paste(text,true)
+ }
+ input.oninput=e=>{query=e.target.value;limit=40;results()}
  results()
 }
+const queryText=()=>norm(query).replace(/[.!?]+$/,'').replace(/\s+/g,' ')
+function matching({g=grade,t=theme,b=book,status=statusFilter,routes=routeFilter}={}){
+ const q=queryText()
+ const check={
+  'Мои слова':w=>w.custom,'Новые':w=>fresh(w.i),'Выбрано':w=>db.picked.includes(w.i),
+  'Уже знаю':w=>db.known.includes(w.i),'В работе':w=>db.cards[w.i],'На повторение':w=>db.cards[w.i]?.due<=day()
+ }[status]
+ return words.filter(w=>(!g||w.grade==g||w.books.some(x=>x.startsWith('Spotlight '+g+' ')))&&
+  (!t||w.theme===t)&&(!b||w.books.includes(b))&&(!check||check(w))&&
+  (!routes.length||routes.includes(w.route))&&(!q||norm([w.en,w.ru,w.cue,...(w.lookups||[])].join(' ')).includes(q)))
+}
+let filterGrade=''
+const selectedFilters=()=>({g:filterGrade,t:$('#theme').value,b:$('#book').value,status:$('#statusFilter').value})
+function filterBooks(){
+ const list=words.flatMap(w=>w.books).filter(x=>!filterGrade||x.startsWith('Spotlight '+filterGrade+' '))
+ const field=$('#book'),before=field.value
+ field.innerHTML=options(list,list.includes(before)?before:'','Все разделы')
+}
+function filterCount(){
+ const count=matching(selectedFilters()).length
+ const b=modal.querySelector?.('[data-a="apply"]')
+ if(b){
+  b.disabled=!count
+  b.textContent=count?'Показать '+fmt(count):'Ничего не найдено'
+  $('#filterHelp').hidden=!!count
+ }
+}
+function selectGrade(g){
+ filterGrade=g
+ modal.querySelectorAll?.('#grade button').forEach(b=>b.setAttribute('aria-pressed',String(b.value===g)))
+ filterBooks()
+ filterCount()
+}
 function filters(){
+ filterGrade=grade
  const field=(id,label,arr,v,t)=>'<label class="labels">'+label+'<span class="select"><select id="'+id+'">'+options(arr,v,t)+'</select>'+ic('down')+'</span></label>'
- popup('<h2>Фильтры</h2>'+field('grade','Класс',['2','3','4'],grade,'Все классы')+
-  field('theme','Тема',words.map(w=>w.theme),theme,'Все темы')+
-  field('book','Spotlight',words.flatMap(w=>w.books),book,'Все разделы')+
-  field('statusFilter','Статус',['Мои слова',...(stages.size?['Маршрут']:[]),'Новые','Выбрано','Уже знаю','В работе','На повторение'],statusFilter,'Все слова')+
-  mainBtn('apply','Показать слова')+(hasFilters()?btn('resetFilters','Сбросить фильтры','link'):''))
- $('#grade').onchange=()=>{$('#book').value=''}
- $('#book').onchange=()=>{$('#grade').value=''}
+ const statuses=['Новые','В работе','На повторение','Уже знаю',...(db.picked.length?['Выбрано']:[]),...(db.custom?.length?['Мои слова']:[])]
+ const route=activeFilters()[4]
+ popup('<h2>Фильтры</h2>'+
+  (query||route?'<p class="sm">Ищем в '+[query?'«'+h(query)+'»':'',h(route)].filter(Boolean).join(' · ')+'</p>':'')+
+  '<div class="filterFields">'+field('theme','Тема',topicNames(),theme,'Все темы')+
+  field('statusFilter','Какие слова',statuses,statusFilter,'Все слова')+
+  '<div><b>Класс</b><div class="grades" role="group" id="grade" aria-label="Класс">'+['','2','3','4'].map(x=>
+   btn('grade:'+x,x||'Все','','',false,'value="'+x+'" aria-pressed="'+(x===grade)+'"')).join('')+'</div></div>'+
+  field('book','Spotlight',words.flatMap(w=>w.books),book,'Все разделы')+'</div>'+
+  '<small id="filterHelp" hidden>Измени условия или сбрось фильтры.</small>'+
+  mainBtn('apply','Показать слова')+btn('resetFilters','Сбросить фильтры','link wide'))
+ for(const id of ['#theme','#book','#statusFilter'])$(id).onchange=filterCount
+ filterBooks()
+ filterCount()
 }
 const currentWord=i=>db.session?.ids.includes(i)||db.dictation?.ids.includes(i)
 const previewed=i=>db.preview?.day===day()&&db.preview.ids.includes(i)
@@ -696,9 +796,9 @@ function toggleWord(i){
 let filtered=[]
 function results(stay=false){
  if(page!=='book')return
- const q=norm(query).replace(/[.!?]+$/,'').replace(/\s+/g,' ')
+ const q=queryText()
  const browse=!q&&!hasFilters()
- filtered=words.filter(w=>(!grade||w.grade==grade||w.books.some(b=>b.startsWith('Spotlight '+grade+' ')))&&(!theme||w.theme===theme)&&(!book||w.books.includes(book))&&(!q||norm([w.en,w.ru,w.cue,...(w.lookups||[])].join(' ')).includes(q))&&(!statusFilter||({'Мои слова':!!w.custom,'Маршрут':stages.has(w.route),'Новые':fresh(w.i),'Выбрано':db.picked.includes(w.i),'Уже знаю':db.known.includes(w.i),'В работе':!!db.cards[w.i],'На повторение':db.cards[w.i]?.due<=day()})[statusFilter])).sort((a,b)=>Number(matchesHead(b,q))-Number(matchesHead(a,q))||Number(b.en===query.trim())-Number(a.en===query.trim())||Number(norm(b.ru)===q)-Number(norm(a.ru)===q)||Number(norm(b.en).startsWith(q))-Number(norm(a.en).startsWith(q))||Number(!!a.custom)-Number(!!b.custom)||a.en.localeCompare(b.en))
+ filtered=matching().sort((a,b)=>Number(matchesHead(b,q))-Number(matchesHead(a,q))||Number(b.en===query.trim())-Number(a.en===query.trim())||Number(norm(b.ru)===q)-Number(norm(a.ru)===q)||Number(norm(b.en).startsWith(q))-Number(norm(a.en).startsWith(q))||Number(!!a.custom)-Number(!!b.custom)||a.en.localeCompare(b.en))
  if(browse){
   const rank=w=>warmup.includes(w.en)?warmup.indexOf(w.en):warmup.length
   filtered.sort((a,b)=>rank(a)-rank(b))
@@ -706,12 +806,12 @@ function results(stay=false){
  if(statusFilter==='Выбрано'&&!q)filtered.sort((a,b)=>db.picked.indexOf(a.i)-db.picked.indexOf(b.i))
  const list=$('#results'),prev=list.scrollTop,selected=new Set(db.picked),draft=db.draft?.ids.length
  $('.find .icon').hidden=!query
- $('.quick').innerHTML=browse&&!selected.size?'<div class="tools">'+
-  btn(draft?'draft':'choose',ic('stack')+'<span>'+(draft?'Продолжить<br>подбор':'Собрать урок')+'</span>')+
-  btn('paste',ic('list')+'<span>Домашнее<br>задание</span>')+'</div>':''
+ $('.quick').innerHTML=browse?'<div class="tools">'+
+  btn('journey',ic('stack')+'<span>Подборки</span>')+
+  btn(draft?'draft':'choose',ic('list')+'<span>'+(draft?'Продолжить подбор':'Собрать урок')+'</span>')+'</div>':''
  const count=Math.min(100-selected.size,filtered.filter(w=>!selected.has(w.i)).length)
  const group=filtered.length<2||!count?'':btn('select',filtered.length===2&&count===2?'Выбрать оба':count===100?'Первые 100':'Выбрать '+count,'link')
- const header=browse?'':'<div class="found split"><span>Найдено '+filtered.length+'</span>'+(hasFilters()&&!count?btn('resetFilters','Сбросить фильтры','link'):group)+'</div>'
+ const header=browse?'':'<div class="found split"><span>Найдено '+filtered.length+'</span>'+group+'</div>'
  list.innerHTML=header+filtered.slice(0,limit).map(w=>{
   const active=currentWord(w.i),due=waiting(w.i),picked=selected.has(w.i)
   const art=active||due?'<div class="ownPic">'+ic('clock')+'</div>':illustration(w)||'<div class="ownPic">'+ic('book')+'</div>'
@@ -719,15 +819,17 @@ function results(stay=false){
   return '<div class="wordrow">'+btn('detail:'+w.i,body,'entry')+
    ib('pick:'+w.i,picked?'ok':'plus',(picked?'Убрать ':'Добавить ')+h(w.en),picked?'picked':'',21)+'</div>'
  }).join('')+(filtered.length>limit?btn('more','Показать ещё','link full'):'')+
- (!filtered.length?'<div class="empty"><h2>Слово не найдено</h2>'+(hasFilters()?'':btn('pasteFrom','Добавить своё слово','quiet'))+'</div>':'')
+ (!filtered.length?'<div class="empty"><h2>Слово не найдено</h2>'+(hasFilters()?btn('resetFilters','Сбросить фильтры','quiet'):btn('pasteFrom','Добавить своё слово','quiet'))+'</div>':'')
  list.scrollTop=stay?prev:0
  const tray=$('#pick')
  tray.hidden=!selected.size
  tray.innerHTML=!selected.size?'':ib('unpick','close','Снять выбор')+btn('pickedSpell','Диктант','quiet')+mainBtn('picked','Учить · '+selected.size)
 }
 
-function paste(){
- popup('<h2>Домашнее задание</h2><p>Вставь до 100 английских слов или фраз через запятую или с новой строки.</p><textarea id="list" aria-label="Список слов" placeholder="mug, cat, good morning"></textarea><div id="match" role="status"></div>'+btn('parse','Найти слова','primary wide'))
+function paste(text='',match=false){
+ popup('<h2>'+(match||!text?'Слова из списка':'Своё слово')+'</h2><p>Впиши слово или вставь до 100 слов через запятую или с новой строки.</p><textarea id="list" aria-label="Список слов" placeholder="mug, cat, good morning"></textarea><div id="match" role="status"></div>'+btn('parse','Найти слова','primary wide'))
+ $('#list').value=text
+ if(text)parse()
  $('#list').oninput=()=>{$('#match').innerHTML='';const parseButton=modal.querySelector?.('[data-a="parse"]');if(parseButton)parseButton.hidden=false}
 }
 const validText=(t,len)=>typeof t==='string'&&!!t.trim()&&t.length<=len&&!/[<>\x00-\x1f]/.test(t)
@@ -771,7 +873,7 @@ function parse(){
  }
  $('#match').scrollIntoView?.({block:'nearest'})
 }
-function clearFilters(){theme=grade=book=statusFilter=query='';limit=40}
+function clearFilters(){routeFilter=[];theme=grade=book=statusFilter=query='';limit=40}
 function detail(i){
  let w=words[i],r=db.cards[i],all=db.log.flatMap(l=>l.events.filter(x=>x.id===i))
  popup('<h2>'+(w.baseId!=null?'Выражение':'Карточка')+'</h2><div class="center stack"><div class="bigword"><span lang="en">'+h(w.en)+'</span>'+audio(i)+'</div><div class="translation">'+h(w.ru)+'</div>'+picture(w)+(w.variants?.length?'<p>Ещё можно написать <b lang="en">'+h(w.variants.join(', '))+'</b></p>':'')+(w.context?'<p>'+h(w.context)+'</p>':'')+(r?'<p>Ответов '+all.filter(x=>x.d!==2).length+' · ошибок '+all.filter(x=>!x.ok).length+' · подсказок '+all.filter(x=>x.hint).length+'</p><p>Повторить '+date(r.due)+'</p>':'')+(db.known.includes(i)?btn('unknown:'+i,'Вернуть в новые','link'):'')+relatedCards(w)+'</div>'+
@@ -807,7 +909,7 @@ function setDetails(l){
    '<p>Через неделю · '+Math.round(week.filter(e=>e.ok).length*3600000/elapsed)+' слов на час первого занятия.</p>':''
  return '<section class="box"><h2>Мой набор · '+date(l.day)+'</h2><p>'+fmt(ids.length)+' впервые в уроке. Сколько получилось назвать по-английски?</p>'+
   row('Финал',en)+next(1)+next(7)+next(30)+speed+
-  '<details><summary>Слова набора</summary><p>'+ids.map(id=>h(words[id].en)).join(', ')+'</p></details></section>'
+  '<details><summary>Слова набора</summary><p>'+ids.map(id=>waiting(id)||currentWord(id)?'•••':h(words[id].en)).join(', ')+'</p></details></section>'
 }
 function courseProgress(){
  const total=catalogue.length
@@ -820,7 +922,7 @@ function courseProgress(){
   '<p>В работе · '+studied+'<br>Уже знаю · '+known+'</p>'+
   '<progress aria-label="Слов встретилось" value="'+(studied+known)+'" max="'+total+'"></progress>'+
   '<p>Осталось открыть · '+left+'</p><small>'+text+'</small>'+
-  '<details><summary>Как меняется план</summary><p>Знакомые слова считаем отдельно. Свои слова из домашних заданий идут в общую статистику.</p>'+
+  '<details><summary>Как меняется план</summary><p>Знакомые слова считаем отдельно. Свои слова тоже входят в результаты уроков.</p>'+
   '<p>Начинаем с 10 новых слов. Чтобы взять больше, нужно пройти два полных набора подряд. В каждом назови по-английски без помощи хотя бы 95% слов в финале и 80% на следующий день. Чтобы перейти к 25 словам и дальше, вспомни ещё и через неделю хотя бы 70% слов из набора текущего размера.</p>'+
   '<p>Если ошибок много, новых слов будет меньше. Сначала идёт повторение. Ориентир на день — '+(db.minutes||20)+' мин. Его можно изменить в настройках. Таймера нет.</p></details></section>'
 }
@@ -919,7 +1021,7 @@ function memoryChart(l){
  return '<section class="chartCard memory"><div class="split chartTitle"><div><h2>Сколько помню</h2>'+select+'</div>'+toggles+'</div><div class="legend"><span><i class="dot"></i>На английский</span><span><i class="dot orange"></i>На русский</span></div><div class="columns">'+chart+'</svg></div></section>'
 }
 function pickSet(){
- popup('<h2>Выбери набор</h2>'+cohorts().map((l,k)=>btn('set:'+k,'<span>'+date(l.day)+' · '+fmt(l.added.length)+'<small>'+l.added.slice(0,3).map(i=>h(words[i].en)).join(', ')+(l.added.length>3?'…':'')+'</small></span>'+(l===currentSet()?ic('ok'):''),'setRow')).join(''))
+ popup('<h2>Выбери набор</h2>'+cohorts().map((l,k)=>btn('set:'+k,'<span>'+date(l.day)+' · '+fmt(l.added.length)+'<small>'+l.added.slice(0,3).map(i=>waiting(i)||currentWord(i)?'•••':h(words[i].en)).join(', ')+(l.added.length>3?'…':'')+'</small></span>'+(l===currentSet()?ic('ok'):''),'setRow')).join(''))
 }
 function point(j){
  const l=currentSet(),{data}=retention(l)[j],due=l.day+periods[j]
@@ -950,10 +1052,68 @@ function refreshChart(){
  if(open)$('.moreStats').open=true
  root.scrollTop=top
 }
+// Use exactly the first scored answer in each direction, as on the
+// lesson result screen. Repairs and a preview must never inflate a score.
+function lastCheck(l){
+ const ids=[...new Set(l.events.filter(e=>!e.bridge&&e.d!==2).map(e=>e.id))]
+ const answers=[0,1].map(d=>ids.map(id=>Model.measured(l,id,d)).filter(e=>e&&!e.bridge&&!e.previewed&&!e.initialShown))
+ const difficult=[...new Set(answers.flat().filter(e=>!e.ok||e.hint).map(e=>e.id))]
+ return {answers,difficult}
+}
+function progressResult(recent,writing){
+ let title='',subtitle='',scores='',extra=''
+ if(recent){
+  const {answers,difficult}=lastCheck(recent)
+  title=recent.review?'Повторение':'Последний урок'
+  const when=recent.day===day()?'Сегодня':recent.day===day()-1?'Вчера':date(recent.day)
+  subtitle=when+' · '+(recent.review||recent.edition!==40?'С первой попытки':'Финал урока')
+  scores=scoreLine('Называю по-английски',answers[0])+scoreLine('Перевожу на русский',answers[1],true)
+  if(!scores)scores='<p>В этот раз самостоятельной проверки не было.</p>'
+  else scores='<p class="sm">Верно без подсказок</p>'+scores
+  // Do not reveal upcoming answers or interrupt a paused activity.
+  if(difficult.length&&!db.session&&!db.dictation&&!due().length){
+   extra='<div class="practice"><p>'+difficult.slice(0,4).map(i=>'<b lang="en">'+h(words[i].en)+'</b>').join(' · ')+
+    (difficult.length>4?' и ещё '+(difficult.length-4):'')+'</p>'+
+    btn('hardPractice','Повторить трудные · '+difficult.length,'link')+'</div>'
+  }
+ }else if(writing.length){
+  title='Диктант'
+  subtitle='За всё время'
+  const eligible=writing.filter(e=>!e.previewed)
+  scores=eligible.length?bar('Написано верно',eligible.filter(e=>e.ok).length,eligible.length):''
+ }else return ''
+ return '<section class="lastScore"><div class="split"><div><h2>'+title+'</h2><p class="sm">'+subtitle+'</p></div><img src="fox.svg" alt="" width="68" height="68"></div><div class="scores">'+scores+'</div>'+extra+'</section>'
+}
+function nextLesson(){
+ if(db.session)return mainBtn('resume','Продолжить урок')
+ if(db.dictation)return mainBtn('continueSpell','Продолжить диктант')
+ const p=planToday()
+ if(p.kind==='review')return mainBtn('daily','Повторить '+fmt(p.ids.length))
+ if(p.kind==='new')return mainBtn('daily','Учить '+newWords(p.ids.length))
+ if(p.reason==='reserved')return mainBtn('book','К выбранным словам')
+ const cards=Object.values(db.cards)
+ const next=Math.min(...cards.map(c=>c.due))
+ let label='На сегодня всё!'
+ if(next===day()+1)label='Завтра повторим '+fmt(cards.filter(c=>c.due===next).length)
+ else if(next>day()&&Number.isFinite(next))label='Повторим слова '+date(next)
+ else if(next<=day())return '<p class="sm">План на сегодня выполнен.</p>'+btn('review','Повторить ещё · '+Math.min(due().length,25),'quiet full')
+ else if(!db.log.length)return btn('book','Открыть словарь','quiet full')
+ return '<div class="nextReview">'+ic('clock',21)+'<b>'+label+'</b></div>'
+}
+function progressWords(){
+ const cards=Object.values(db.cards),strong=cards.filter(c=>c.step>=3).length
+ const today=cards.filter(c=>c.start===day()).length
+ const row=(name,n)=>'<div class="split"><span>'+name+'</span><b>'+fmt(n)+'</b></div>'
+ const rows=(today?row('Новые сегодня',today):'')+
+   (cards.length?row('Всего в уроках',cards.length):'')+
+   (strong?row('Из них хорошо помню',strong):'')+
+   (db.known.length?row('Уже знаю',db.known.length):'')
+ return rows?'<section class="myWords"><h2>Мои слова</h2>'+rows+'</section>':''
+}
 function stats(){
  const l=currentSet()
  if(!db.log.length&&!db.writing?.length&&!db.known.length&&!Object.keys(db.cards).length){
-  show('stats',head('Прогресс')+'<div class="empty"><img src="fox.svg" class="celebrate" alt=""><h2>Всё впереди</h2><p class="muted">После первого урока здесь появится твой результат.</p>'+mainBtn(db.session?'resume':'home',db.session?'Вернуться к уроку':'На главную')+'</div>')
+  show('stats',head('Прогресс')+'<div class="empty"><img src="fox.svg" class="celebrate" alt=""><h2>Всё впереди</h2><p class="muted">После первого урока здесь появится твой результат.</p>'+nextLesson()+'</div>')
   return
  }
  const events=db.log.flatMap(x=>x.events),answers=events.filter(e=>e.d!==2&&!e.bridge)
@@ -972,17 +1132,17 @@ function stats(){
  const recent=db.log[db.log.length-1]
  const ratio=a=>{const b=a.filter(e=>!e.previewed);return b.length?b.filter(e=>e.ok&&!e.hint).length+' из '+b.length:'—'}
  const main=recent?'<section class="box"><h2>Вспоминаю без подсказки</h2><p>Сколько слов получилось назвать по-английски с первой попытки.</p>'+rows+'<details><summary>Как считаем</summary><p>Берём первый ответ по твоей отметке в день знакомства и в указанные дни после него. С подсказкой ответ не засчитывается. Пропущенные дни, заранее просмотренные ответы и задания с открытой первой буквой исключены. Если в этот день ты сначала заново учил слово, его проверка не входит в результат повторения.</p></details></section>':''
- show('stats',head('Прогресс')+(recent||Object.keys(db.cards).length?overview()+(l?memoryChart(l):'')+heat():writing.length?
-  '<section class="chartCard"><h2>Диктант</h2><div class="scores">'+bar('Написано верно',writing.filter(e=>e.ok).length,writing.length)+'</div></section>':courseProgress())+
- '<details class="moreStats"><summary>Подробнее</summary>'+metrics()+'<p class="definition">Слово закреплено после трёх успешных повторений подряд в обе стороны.</p>'+courseProgress()+(l?setDetails(l):'')+main+
- (missed.size?'<section class="box"><h2>Пока трудно</h2><p>На последней проверке понадобилась помощь или в ответе была ошибка.</p><div class="hard">'+[...missed].slice(-8).map(i=>btn('detail:'+i,h(words[i].en),'soft')).join('')+'</div></section>':'')+
+ show('stats',head('Прогресс')+progressResult(recent,writing)+'<div class="nextLesson">'+nextLesson()+'</div>'+progressWords()+
+ '<details class="moreStats"><summary>Подробнее</summary>'+
+ (recent||Object.keys(db.cards).length?overview()+(l?memoryChart(l):'')+heat():'')+metrics()+'<p class="definition">Слово закреплено после трёх успешных повторений подряд в обе стороны.</p>'+courseProgress()+(l?setDetails(l):'')+main+
+ ([...missed].some(i=>!waiting(i)&&!currentWord(i))?'<section class="box"><h2>Пока трудно</h2><p>На последней проверке понадобилась помощь или в ответе была ошибка.</p><div class="hard">'+[...missed].filter(i=>!waiting(i)&&!currentWord(i)).slice(-8).map(i=>btn('detail:'+i,h(words[i].en),'soft')).join('')+'</div></section>':'')+
  (recent?'<section class="box"><h2>Последнее занятие</h2>'+line('Проверено',fmt(new Set(recent.events.map(x=>x.id)).size))+line('Первая попытка',ratio(independent(recent)))+line('Время',duration(recent.events))+btn('spell','Диктант по этим словам','soft wide')+'</section>':'')+
  (writing.length||recent?'<details class="box"><summary>Все занятия</summary>'+line('Занятий',db.log.length)+line('Время',duration(events))+line('Выбор перевода',ratio(answers.filter(x=>x.mode==='choice')))+line('Написано верно',ratio(writing))+line('Уже знаю',db.known.length)+btn('export','Скачать отчёт','link wide')+'</details>':'')+'</details>')
 }
 function settings(){
  popup('<h2>Настройки</h2><label for="minutes">План на день</label><select id="minutes">'+
   Model.minutes.map(m=>'<option value="'+m+'" '+(m===(db.minutes||20)?'selected':'')+'>'+m+' минут</option>').join('')+
-  '</select><p>По времени прошлых ответов подберём объём. Это ориентир, урок не прервётся.</p><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для работы без сети нужен английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Убирает выбор перевода из первого круга. Во втором круге, в финале и на повторении ответ всегда устный. Микрофон не используется.</p>'+btn('how','Как учить слова?','quiet wide')+'<div class="line"></div><h3>Мои данные</h3><p>Прогресс и свои слова хранятся в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Класс и подборки Spotlight помогают искать слова. Состав учебников может отличаться.</p><small>WordScene 5.0 · '+catalogue.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники</a> · <a href="OFL.txt">Шрифт Manrope</a></p>')
+  '</select><p>По времени прошлых ответов подберём объём. Это ориентир, урок не прервётся.</p><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для работы без сети нужен английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Убирает выбор перевода из первого круга. Во втором круге, в финале и на повторении ответ всегда устный. Микрофон не используется.</p>'+btn('how','Как учить слова?','quiet wide')+'<div class="line"></div><h3>Мои данные</h3><p>Прогресс и свои слова хранятся в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Класс и подборки Spotlight помогают искать слова. Состав учебников может отличаться.</p><small>WordScene 5.1 · '+catalogue.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники</a> · <a href="OFL.txt">Шрифт Manrope</a></p>')
  $('#minutes').onchange=e=>{
   db.minutes=Number(e.target.value)
   if(save()&&page==='home')home()
@@ -1042,6 +1202,12 @@ document.addEventListener('click',e=>{
  case 'home':home();break
  case 'book':dictionary();break
  case 'stats':selectedSet=null;stats();break
+ case 'hardPractice':{
+  if(!db.log.length||db.session||db.dictation||due().length){stats();break}
+  const {difficult}=lastCheck(db.log[db.log.length-1])
+  if(difficult.length)begin(difficult,true)
+  break
+ }
  case 'bars':case 'lines':{
   rateMode=a
   const chart=$('.chartCard.memory')
@@ -1062,13 +1228,17 @@ document.addEventListener('click',e=>{
  case 'endMini':endMini();break
  case 'phrase':speak(i,false,words[i].example||words[i].sample);break
 
- case 'trip':case 'journey':if(!pauseFirst()){stages=new Set(a==='trip'?[i]:Journey.routes.map((_,j)=>j));tour()}break
- case 'route':if(stages.has(i))stages.delete(i);else stages.add(i);tour();break
- case 'allroutes':stages=stages.size===10?new Set():new Set(Journey.routes.map((_,j)=>j));tour();break
- case 'browse':clearFilters();statusFilter='Маршрут';modal.close();dictionary();break
+ case 'trip':case 'journey':stages=new Set(a==='trip'?[i]:[]);tour();break
+ case 'shortSets':tour();break
+ case 'topics':topics();break
+ case 'topic':clearFilters();theme=topicNames()[i];modal.close();dictionary();break
+ case 'route':if(stages.has(i))stages.delete(i);else stages.add(i);updateRoutes();break
+ case 'allroutes':stages=stages.size===Journey.routes.length?new Set():new Set(Journey.routes.map((_,j)=>j));updateRoutes();break
+ case 'routeOptions':routeOptions();break
+ case 'browse':clearFilters();routeFilter=[...stages];modal.close();dictionary();break
  case 'tourStart':begin(tourIds([...stages]));break
  case 'onlyNew':begin(tourIds([...stages]).filter(fresh));break
- case 'tourSelect':pool=tourIds([...stages]).filter(fresh);routePool=pool.slice();chosen=[];pos=0;size=pool.length;screening();break
+ case 'tourSelect':if(!pauseFirst()){pool=tourIds([...stages]).filter(fresh);routePool=pool.slice();chosen=[];pos=0;size=pool.length;screening()}break
  case 'spell':spellStart();break
  case 'spellNext':case 'continueSpell':spell();break
  case 'pickedSpell':spellStart(db.picked);break
@@ -1103,16 +1273,23 @@ document.addEventListener('click',e=>{
  case 'yes':case 'no':if(answer&&activeLesson())advance(a!=='no');break
  case 'reveal':reveal(false);break
  case 'help':reveal(true);break
- case 'paste':paste();break
  case 'parse':parse();break
  case 'clear':clearFilters();modal.close();dictionary();break
  case 'clearQuery':query='';limit=40;$('#q').value='';results();$('#q').focus();break
  case 'filters':filters();break
- case 'resetFilters':grade=theme=book=statusFilter='';limit=40;modal.close();dictionary();break
+ case 'grade':selectGrade(n);break
+ case 'removeFilter':
+  if(i===0)grade=''
+  if(i===1)theme=''
+  if(i===2)book=''
+  if(i===3)statusFilter=''
+  if(i===4)routeFilter=[]
+  limit=40;dictionary();break
+ case 'resetFilters':routeFilter=[];grade=theme=book=statusFilter='';limit=40;modal.close();dictionary();break
  case 'apply':
-  grade=$('#grade').value;theme=$('#theme').value;book=$('#book').value;statusFilter=$('#statusFilter').value
+  grade=filterGrade;theme=$('#theme').value;book=$('#book').value;statusFilter=$('#statusFilter').value
   limit=40;modal.close();dictionary();break
- case 'pasteFrom':paste();$('#list').value=query.trim();break
+ case 'pasteFrom':paste(query.trim());break
  case 'more':limit+=40;results(true);break
  case 'detail':openWord(i);break
  case 'preview':openWord(i,true);break
@@ -1166,7 +1343,7 @@ function prepare(base,extra){
 }
 async function init(){
  const [base,extra]=window.embedded||await Promise.all([fetch('words.json').then(r=>r.json()),fetch('school.txt').then(r=>r.text())])
- catalogue=prepare(base,extra);course=Model.course(catalogue);db.catalogueSize=catalogue.length;syncWords()
+ catalogue=prepare(base,extra);Model.indexCues(catalogue);course=Model.course(catalogue);db.catalogueSize=catalogue.length;syncWords()
  window.WordSceneCatalog={words:base.words}
  window.dispatchEvent(new Event('wordscene-catalog-ready'))
  try{
