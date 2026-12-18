@@ -1,14 +1,14 @@
-name: WordScene audit regression
+name: WordScene 2 audit regression
 on:
   pull_request:
     paths:
-      - 'wordscene/**'
+      - 'wordscene2/**'
       - '.github/workflows/wordscene-audit.yml'
   push:
     branches:
       - main
     paths:
-      - 'wordscene/**'
+      - 'wordscene2/**'
       - '.github/workflows/wordscene-audit.yml'
 permissions:
   contents: read
@@ -22,7 +22,9 @@ jobs:
           node-version: '22'
       - name: JavaScript syntax checks
         run: |
-          node --check wordscene/app.js
-          node --check wordscene/engine.js
-      - name: WordScene audit regression
-        run: node --test wordscene/tests/audit-regression.test.cjs
+          node --check wordscene2/app.js
+          node --check wordscene2/model.js
+      - name: WordScene 2 audit regression
+        run: cd wordscene2 && node test.cjs
+      - name: WordScene 2 browser acceptance
+        run: node wordscene2/tests/browser.cjs
