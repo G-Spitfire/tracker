@@ -759,7 +759,24 @@ clean()
   assert(cached.includes(path)&&w.artSlot<w.artSize**2)
   tiles.add(w.artFile+':'+w.artSlot)
  }
- assert.equal(tiles.size,140)
+ assert.equal(tiles.size,156)
+ assert.equal(Object.keys(run('Edition.batch52')).length,100)
+ for(const [name,base] of Object.entries(run('Edition.derived52'))){
+  const w=byName(name),b=byName(base),p=profile()
+  assert.equal(w.baseId,b.i)
+  const pick=()=>M.nextWords(p,[b,w],2)
+  assert.deepEqual(pick(),[b.i])
+  p.cards[b.i]={pass:false}
+  const e={id:b.i,d:0,ok:false,pass:3}
+  p.log.push({edition:40,events:[e]})
+  assert.deepEqual(pick(),[])
+  e.ok=true;e.hint=true
+  assert.deepEqual(pick(),[])
+  e.hint=false
+  assert.deepEqual(pick(),[w.i])
+  p.log=[];p.cards={};p.known.push(b.i)
+  assert.deepEqual(pick(),[w.i])
+ }
  assert(cached.includes('edition.js'))
  for(const name of ['bowl','piece','slice','glass','cup','bottle','pair']){
   const w=byName(name),phrase=byName('a '+name+' of')
@@ -817,7 +834,7 @@ clean()
  assert(utterances.every(u=>u.text.trim()&&u.lang==='en-GB'&&u.voice.localService&&u.rate===.85))
  for(const t of ['bowl','a bowl of','A bowl of cereal.','reed','cloze','I T','P E','the U S A','it'])assert(utterances.some(u=>u.text===t),t)
  delete ctx.speechSynthesis;delete ctx.SpeechSynthesisUtterance
- console.log('PASS reference coverage, 140 drawings, standalone and phrase targets, dictation and 2282 speech requests')
+ console.log('PASS reference coverage, 156 drawings, standalone and phrase targets, dictation and 2282 speech requests')
 }
 // Simulate the same child opening the app at each scheduled checkpoint.
 clean()
