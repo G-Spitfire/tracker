@@ -1,12 +1,12 @@
 # Приложения tracker
 
-Пять рабочих веб-приложений публикуются из ветки `main` на GitHub Pages. [Публичная витрина](https://g-spitfire.github.io/tracker/) намеренно показывает не все приложения: сейчас на ней только WordScene.
+Пять рабочих веб-приложений публикуются из ветки `main` на GitHub Pages. [Публичная витрина](https://g-spitfire.github.io/tracker/) намеренно показывает не все приложения: сейчас на ней только WordScene 2.
 
 | Приложение | Назначение | Открыть | Работа без интернета |
 | --- | --- | --- | --- |
 | Ритм | Привычки, отметки и аналитика | [Приложение](https://g-spitfire.github.io/tracker/ritm-v0.1.html) · [README](ritm/README.md) | Отметки, история и аналитика |
 | Моя капа | Таймер и история ношения капы | [Приложение](https://g-spitfire.github.io/tracker/moya-kapa/) · [README](moya-kapa/README.md) | Таймер, отметки и история |
-| WordScene | Изучение английских слов | [Приложение](https://g-spitfire.github.io/tracker/wordscene/) · [README](wordscene/README.md) | Уроки, словарь и прогресс; озвучка зависит от голосов на устройстве |
+| WordScene 2 | Изучение английских слов | [Приложение](https://g-spitfire.github.io/tracker/wordscene2/) · [README](wordscene2/README.md) | Уроки, словарь и прогресс; озвучка зависит от голосов на устройстве |
 | Школа | Семейный электронный дневник | [Приложение](https://g-spitfire.github.io/tracker/school-simple/) · [README](school-simple/README.md) | Последний загруженный снимок; для обновления данных нужен интернет |
 | Календарь | Расписание встреч, занятий и отсутствий | [Приложение](https://g-spitfire.github.io/tracker/календарь/) · [README](календарь/README.md) | Расписание и редактирование локальных событий |
 

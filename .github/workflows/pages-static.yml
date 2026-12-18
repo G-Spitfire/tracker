@@ -26,7 +26,8 @@ jobs:
         run: |
           cd _site
           node ritm/tests/smoke.cjs
-          node --test moya-kapa/tests/*.test.mjs school-simple/tests/analytics.test.cjs school-simple/tests/regression.test.cjs school-simple/tests/tetris.test.cjs wordscene/tests/*.test.cjs календарь/tests/offline-cache.test.cjs
+          node --test moya-kapa/tests/*.test.mjs school-simple/tests/analytics.test.cjs school-simple/tests/regression.test.cjs school-simple/tests/tetris.test.cjs календарь/tests/offline-cache.test.cjs
+          (cd wordscene2 && node test.cjs)
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
