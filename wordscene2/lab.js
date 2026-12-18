@@ -126,7 +126,7 @@ function drawMark(w,mark){
 }
 function illustration(w,recall=false){
  const index4=CueAtlas.indexOf(w.en)
- if(!w.custom&&w.en==='a hundred'){
+ if(!w.custom&&!w.artFile&&w.en==='a hundred'){
   return '<div class="drawing hundred" role="img" aria-label="Ряды фишек"><div class="dots">'+
     '<span></span>'.repeat(100)+'</div>'+drawMark(w,recall?'':'10 × 10')+'</div>'
  }

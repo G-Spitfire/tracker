@@ -447,6 +447,16 @@ function course(catalogue){
  for(const w of ordered)add(w)
  return result
 }
+function readyBase(db,id){
+ if(db.known.includes(id))return true
+ const card=db.cards[id]
+ if(!card)return false
+ for(let i=db.log.length-1;i>=0;i--){
+  const e=measured(db.log[i],id,0)
+  if(e&&!e.previewed&&!e.initialShown)return e.ok&&!e.hint
+ }
+ return card.tracks?.[0]?.step>0||!!card.pass
+}
 function nextWords(db,ordered,n,held=[]){
  const unavailable=new Set([...db.known,...db.picked,...(db.draft?.ids||[]),...held])
  const cues=new Set(),ids=[]
@@ -455,7 +465,7 @@ function nextWords(db,ordered,n,held=[]){
   if(ids.length>=n)break
   if(db.cards[w.i]||unavailable.has(w.i)||cues.has(cueKey(w)))continue
   // Don't test two versions of the same expression as two new facts in one lesson.
-  if(w.baseId!==undefined&&!db.cards[w.baseId]&&!db.known.includes(w.baseId))continue
+  if(w.derived?!readyBase(db,w.baseId):w.baseId!==undefined&&!db.cards[w.baseId]&&!db.known.includes(w.baseId))continue
   ids.push(w.i)
   if(cueKey(w))cues.add(cueKey(w))
  }
