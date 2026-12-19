@@ -93,7 +93,7 @@ function preferredArt(w){
 const marks={
  'turn left':'↰','turn right':'↱','go straight':'↑',left:'←',right:'→',straight:'↑',
  'half past':'2:30',past:'2:10',"o'clock":'3:00',midday:'12:00',noon:'12:00',midnight:'00:00',
- sixteen:'4 × 4',fourteen:'2 × 7',fifteen:'¼ часа',quarter:'¼',once:'× 1',twice:'× 2',pound:'£',mistake:'2 + 2 = 5 ?',easy:'1 + 1',
+ quarter:'¼',once:'× 1',twice:'× 2',pound:'£',mistake:'2 + 2 = 5 ?',easy:'1 + 1',
  'Victory Day':'9.05','Russia Day':'12.06',"New Year's Eve":'31.12'
 }
 function precisionCue(w){
@@ -126,10 +126,6 @@ function drawMark(w,mark){
 }
 function illustration(w,recall=false){
  const index4=CueAtlas.indexOf(w.en)
- if(!w.custom&&!w.artFile&&w.en==='a hundred'){
-  return '<div class="drawing hundred" role="img" aria-label="Ряды фишек"><div class="dots">'+
-    '<span></span>'.repeat(100)+'</div>'+drawMark(w,recall?'':'10 × 10')+'</div>'
- }
  if(!w.custom&&(w.artFile||index4>=0||w.tile>=0||w.plate>=0)){
   const fresh=!w.artFile&&index4>=0,book=w.tile>=0,index=fresh?index4:book?w.tile:w.plate,size=w.artSize||(fresh?4:book?6:4)
   const slot=w.artSlot??index%(size*size),file=w.artFile||(fresh?'cues':(book?'book':'story')+Math.floor(index/(size*size)))
