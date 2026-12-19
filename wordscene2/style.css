@@ -57,6 +57,8 @@ select{appearance:none; padding-right:40px}.select{position:relative}.select>svg
 .entry .mark{display:none}.entry .hundred{padding:7px}.entry .artFrame{height:52px}
 .story{font-size:1.04rem;line-height:1.46;text-align:center;text-wrap:pretty;overflow-wrap:anywhere}
 .story strong{color:var(--accent)}
+.echo{display:flex;align-items:center;justify-content:center;gap:7px;max-width:100%;margin:2px auto;padding:7px 13px;min-height:44px;background:var(--mint);color:var(--accent);border:0;border-radius:20px;font-size:.95rem;font-weight:700;line-height:1.28;text-align:center;white-space:normal}
+.echo .i{flex:none}.echo span{min-width:0;overflow-wrap:anywhere}
 .phrase{margin-top:6px;text-align:center}.phrase summary{cursor:pointer;color:var(--accent);padding:12px 0;font-weight:700;list-style:none;font-size:.94rem}.phrase summary::-webkit-details-marker{display:none}
 .phrase>div{background:var(--mint);border-radius:16px;padding:13px}.phrase>div button{font-size:1.04rem}.phrase small{display:block;color:var(--ink)}
 .stats .top{padding-bottom:10px}
