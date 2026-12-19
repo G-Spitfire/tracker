@@ -651,7 +651,7 @@ function matchesHead(w,text,spelling=false){
  const value=norm(text)
  return norm(w.en)===value||(spelling?w.variants:w.lookups)?.some(a=>norm(a)===value)||false
 }
-const warmup=['bowl','mug','fox','tree','apple','frog','book','cake','dog','under','a bowl of','red','key','meat','smile']
+const warmup=['bowl','mug','fox','tree','apple','frog','book','cake','dog','under','pencil case','red','key','meat','smile']
 let routeFilter=[]
 const activeFilters=()=>[grade&&grade+' класс',theme,book,statusFilter,
  routeFilter.length===1?Journey.routes[routeFilter[0]]:routeFilter.length?'Подборки · '+routeFilter.length:'']
