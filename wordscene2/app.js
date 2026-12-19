@@ -407,9 +407,10 @@ function relatedCards(w){
 function picture(w){
  const phrase=w.example||w.sample
  const sample=phrase?'<details class="usage phrase"'+(w.baseId!==undefined?' open':'')+'><summary>Пример</summary><div class="example row">'+btn('phrase:'+w.i,ic('sound'),'icon audio tint','Послушать пример')+'<span lang="en">'+exampleLine({...w,example:phrase})+(w.translation?'<small lang="ru">'+h(w.translation)+'</small>':'')+'</span></div></details>':''
+ const echo=w.echo&&!w.custom?btn('echo:'+w.i,ic('sound',18)+'<span lang="en">'+h(w.echo)+'</span>','echo','Послушать фразу '+h(w.echo)):''
  const story=highlightedStory(w)
  const cue=w.cue&&!w.custom&&!story.includes('storyKey')?'<strong>'+h(w.cue)+'</strong> · ':''
- return illustration(w)+(story?'<div class="story">'+cue+story+'</div>':'')+sample
+ return illustration(w)+(story?'<div class="story">'+cue+story+'</div>':'')+echo+sample
 }
 // A failed first download must not leave a blank study card or reveal an answer.
 document.addEventListener('error',e=>{
@@ -1142,7 +1143,7 @@ function stats(){
 function settings(){
  popup('<h2>Настройки</h2><label for="minutes">План на день</label><select id="minutes">'+
   Model.minutes.map(m=>'<option value="'+m+'" '+(m===(db.minutes||20)?'selected':'')+'>'+m+' минут</option>').join('')+
-  '</select><p>По времени прошлых ответов подберём объём. Это ориентир, урок не прервётся.</p><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для работы без сети нужен английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Убирает выбор перевода из первого круга. Во втором круге, в финале и на повторении ответ всегда устный. Микрофон не используется.</p>'+btn('how','Как учить слова?','quiet wide')+'<div class="line"></div><h3>Мои данные</h3><p>Прогресс и свои слова хранятся в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Класс и подборки Spotlight помогают искать слова. Состав учебников может отличаться.</p><small>WordScene 5.2 · '+catalogue.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники</a> · <a href="OFL.txt">Шрифт Manrope</a></p>')
+  '</select><p>По времени прошлых ответов подберём объём. Это ориентир, урок не прервётся.</p><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для работы без сети нужен английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Убирает выбор перевода из первого круга. Во втором круге, в финале и на повторении ответ всегда устный. Микрофон не используется.</p>'+btn('how','Как учить слова?','quiet wide')+'<div class="line"></div><h3>Мои данные</h3><p>Прогресс и свои слова хранятся в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Класс и подборки Spotlight помогают искать слова. Состав учебников может отличаться.</p><small>WordScene 5.3 · '+catalogue.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники</a> · <a href="OFL.txt">Шрифт Manrope</a></p>')
  $('#minutes').onchange=e=>{
   db.minutes=Number(e.target.value)
   if(save()&&page==='home')home()
@@ -1226,6 +1227,7 @@ document.addEventListener('click',e=>{
  case 'how':how();break
  case 'mini':mini();break
  case 'endMini':endMini();break
+ case 'echo':if(words[i]?.echo&&!words[i].custom)speak(i,false,words[i].echo);break
  case 'phrase':speak(i,false,words[i].example||words[i].sample);break
 
  case 'trip':case 'journey':stages=new Set(a==='trip'?[i]:[]);tour();break
