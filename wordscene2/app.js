@@ -35,7 +35,7 @@ function track(a,n,orange=false){return '<div class="track" role="progressbar" a
 
 const fmt=n=>n+' '+(n%100>=11&&n%100<=14?'слов':n%10===1?'слово':n%10>=2&&n%10<=4?'слова':'слов')
 const norm=s=>s.toLowerCase().replace(/é/g,'e').replace(/ё/g,'е').replace(/[’‘]/g,"'").trim()
-const key='wordscene2.v1', day=Model.day
+const key='wordscene2.v2', day=Model.day
 let recallMs=null
 let db={v:1,auto:true,cards:{},known:[],log:[],picked:[],session:null},words=[],page='home',size=10,query='',theme='',grade='',book='',statusFilter='',limit=40,toastTimer,answer=false,hint=false,start=0,elapsed=0,paused=false,blocked=false
 function note(t){if(modal.open){const el=document.createElement('p');el.textContent=t;modal.append(el);el.scrollIntoView({block:'nearest'});return}$('#note').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#note').textContent='',4200)}
@@ -58,43 +58,7 @@ function packLesson(l){
 function encodeLocal(x){
  return JSON.stringify(x.log.length<20?x:{...x,log:x.log.map(packLesson)})
 }
-// A private word used to start at ID 1500. Move only references to private
-// words, including unfinished exercises. Dates, scores and durations are not IDs.
-function restoreCatalogue(x){
- const start=x.catalogueSize??1500,offset=catalogue.length-start
- if(!Number.isInteger(start)||start<1500||offset<0)throw Error('catalogue size')
- if(!offset)return x
- const id=i=>{
-  if(!Number.isInteger(i)||i<0||i>=start+(x.custom?.length||0))throw Error('invalid id')
-  return i>=start?i+offset:i
- }
- function lists(parent,keys){
-  for(const k of keys)if(parent?.[k])parent[k]=parent[k].map(id)
- }
- function items(events){
-  for(const e of events||[]){e.id=id(e.id);lists(e,['options'])}
- }
- function keys(object){
-  return Object.fromEntries(Object.entries(object).map(([k,v])=>{
-   const m=/^(0|[1-9]\d*)(:[01])?$/.exec(k)
-   if(!m)throw Error('invalid card key')
-   return [id(+m[1])+(m[2]||''),v]
-  }))
- }
- x.cards=keys(x.cards)
- lists(x,['known','picked']);lists(x.preview,['ids']);lists(x.draft,['ids','pool']);lists(x.dictation,['ids','missed'])
- items(x.writing)
- for(const l of x.log){items(l.events);lists(l,['added','remaining'])}
- const s=x.session
- if(s){
-  lists(s,['ids','left','group','remaining'])
-  if(s.active)s.active=s.active.map(group=>group.map(id))
-  items(s.events);items(s.queue)
-  s.hits=keys(s.hits);s.tries=keys(s.tries)
- }
- x.catalogueSize=catalogue.length
- return x
-}
+// 5.4 reassigns card IDs. Older backups refer to different words.
 function decodeLocal(text){
  const x=JSON.parse(text)
  for(const l of x?.log||[]){
@@ -102,7 +66,8 @@ function decodeLocal(text){
   l.events=l.events.map(([index,...values])=>Object.fromEntries(l.layouts[index].map((k,j)=>[k,values[j]])))
   delete l.layouts
  }
- return restoreCatalogue(x)
+ if(x.catalogueSize!==catalogue.length)throw Error('catalogue size')
+ return x
 }
 function save(){
  try{
@@ -667,7 +632,7 @@ function spell(){
   e.preventDefault()
   const v=$('#entry').value.trim().replace(/[.!?]+$/,'').replace(/[’‘]/g,"'").replace(/\s+/g,' ')
   if(!v||$('#typing').hidden)return
-  const ok=(['March','march','IT','it'].includes(w.en)?v===w.en:matchesHead(w,v,true))
+  const ok=(['March','march'].includes(w.en)?v===w.en:matchesHead(w,v,true))
   if(!ok)t.missed.push(w.i)
   t.index++
   if(!db.writing)db.writing=[]
@@ -1143,7 +1108,7 @@ function stats(){
 function settings(){
  popup('<h2>Настройки</h2><label for="minutes">План на день</label><select id="minutes">'+
   Model.minutes.map(m=>'<option value="'+m+'" '+(m===(db.minutes||20)?'selected':'')+'>'+m+' минут</option>').join('')+
-  '</select><p>По времени прошлых ответов подберём объём. Это ориентир, урок не прервётся.</p><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для работы без сети нужен английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Убирает выбор перевода из первого круга. Во втором круге, в финале и на повторении ответ всегда устный. Микрофон не используется.</p>'+btn('how','Как учить слова?','quiet wide')+'<div class="line"></div><h3>Мои данные</h3><p>Прогресс и свои слова хранятся в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Класс и подборки Spotlight помогают искать слова. Состав учебников может отличаться.</p><small>WordScene 5.3 · '+catalogue.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники</a> · <a href="OFL.txt">Шрифт Manrope</a></p>')
+  '</select><p>По времени прошлых ответов подберём объём. Это ориентир, урок не прервётся.</p><label><input id="auto" type="checkbox" '+(db.auto?'checked':'')+'> Произносить автоматически</label><p>Для работы без сети нужен английский голос на устройстве.</p><label><input id="oral" type="checkbox" '+(db.oral?'checked':'')+'> Оба перевода вслух</label><p>Убирает выбор перевода из первого круга. Во втором круге, в финале и на повторении ответ всегда устный. Микрофон не используется.</p>'+btn('how','Как учить слова?','quiet wide')+'<div class="line"></div><h3>Мои данные</h3><p>Прогресс и свои слова хранятся в этом браузере. Скачай копию перед очисткой данных или сменой устройства.</p>'+btn('backup','Скачать копию','soft wide')+btn('restore','Восстановить из файла','soft wide')+'<input hidden type="file" id="file" accept=".json"><p>Класс и подборки Spotlight помогают искать слова. Состав учебников может отличаться.</p><small>WordScene 5.4 · '+catalogue.length+' слов и выражений</small><p><a href="ATTRIBUTION.md">Источники</a> · <a href="OFL.txt">Шрифт Manrope</a></p>')
  $('#minutes').onchange=e=>{
   db.minutes=Number(e.target.value)
   if(save()&&page==='home')home()

@@ -1,6 +1,6 @@
 process.chdir(__dirname)
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),M=require('./model'),data=require('./words.json'),extra=fs.readFileSync('school.txt','utf8'),words=M.catalog(data,extra)
-assert.equal(words.length,1500)
+assert.equal(words.length,1291)
 assert.equal(new Set(words.map(w=>w.en)).size,words.length)
 assert(words.every(w=>w.theme&&w.en&&w.ru&&[2,3,4].includes(w.grade)))
 for(const n of [1,2,3,4,5,6,7,10,15,25,34,50,75,100]){
@@ -70,7 +70,7 @@ click('book');click('pick:5');click('pick:6');click('picked');assert(run('db.ses
 click('pause');run('paste()');ctx.document.querySelector('#list').value='mug, cat, hello, good morning, unknownword'
 click('parse');assert(nodes['#match'].innerHTML.includes('unknownword'));nodes['#match button'].onclick();assert(run('db.picked.length===4'))
 assert(!run('valid({v:1})'))
-console.log('OK: 502 SVGs, screen + skip, lesson + pause, save, stats, multi-select, paste')
+console.log('OK: 494 SVGs, screen + skip, lesson + pause, save, stats, multi-select, paste')
 assert.equal(run('trail().length'),100)
 assert.equal(run('new Set(trail().map(w=>w.i)).size'),100)
 for(const card of run('trail()')){
@@ -113,7 +113,7 @@ M.act(session,true,200,false,8);M.finish(legacy,session,8)
 assert.deepEqual(legacy.cards[0].tracks.map(x=>x.due),[10,14])
 console.log('OK: 100 journey scenes, route, hidden answer hints, typed answers, backup, 2.0 migration, independent directions')
 const other=run('JSON.parse(localStorage.getItem(key))')
-other.auto=!other.auto;store['wordscene2.v1']=JSON.stringify(other)
+other.auto=!other.auto;store['wordscene2.v2']=JSON.stringify(other)
 assert.equal(run('save()'),false)
 assert.equal(run('db.auto'),other.auto)
 console.log('OK: stale tab cannot replace newer progress')
@@ -179,27 +179,31 @@ run("db={v:1,auto:false,cards:{},known:[],log:[],picked:[],session:null};home()"
 click('journey');assert.equal(run('stages.size'),0);click('allroutes');assert.equal(run('tourIds([...stages]).length'),100)
 click('tourStart');assert.equal(run('db.session.ids.length'),100)
 assert.equal(run('new Set(trail().map(w=>Journey.scene(w))).size'),100)
-click('pause');run('paste()');ctx.document.querySelector('#list').value='IT, March, milk, Milk, how much is it?'
-click('parse');nodes['#match button'].onclick();assert.equal(run('db.picked.map(i=>words[i].en).join("|")'),'IT|March|milk|how much is it')
+click('pause');run('paste()');ctx.document.querySelector('#list').value='March, milk, Milk, go home'
+click('parse');nodes['#match button'].onclick();assert.equal(run('db.picked.map(i=>words[i].en).join("|")'),'March|milk|go home')
 for(let w of words)assert(w.ru&&w.books&&w.theme)
 console.log('PASS new routes, unique SVGs, case-sensitive import, 100 words')
 
-// A legacy device keys every saved answer and every active lesson by numeric position.
-assert.equal(run('key'),'wordscene2.v1')
-const digest=n=>require('node:crypto').createHash('sha256').update(words.slice(0,n).map(w=>w.en).join('\n')).digest('hex')
-assert.equal(digest(1453),'744ad9c1af3e0d7f4d1964555983bd69cbd159e5fc75383eed7558d5934ceae8')
-assert.equal(digest(1368),'ac2e8f83aa926e55a62e12c4582b4ee1c283fb79ad7416e4ba83b1efdc68bf2e')
-assert.equal(words.filter(w=>w.books.length).length,539)
-assert.equal(new Set(words.map(w=>w.ru)).size,1500)
-assert.equal(run('new Set(PaintIndex).size'),160)
-assert.equal(digest(1500),'0e26168d9643915d3c02e85c5b451e98fe83c2cd403a34b9528cbd78543ac0a6')
-assert.equal(run('words.filter(w=>preferredArt(w)).length'),1608)
-assert.equal(run('new Set(words.map(w=>w.story||w.scene)).size'),1608)
-assert.equal(run('new Set([...BookIndex.flat(),...PaintIndex,...Lab.painted]).size'),1500)
+// Lock this edition's ordered catalogue, including the supplemental entries.
+const removed=require('./approved-removals.json')
+const keep=["women", "men", "mice", "teeth", "children", "feet", "geese", "better", "worse", "best", "worst", "ride a bike", "turn left", "turn right", "go straight", "take a shower", "go home"]
+assert.equal(run('key'),'wordscene2.v2')
+assert.equal(removed.length,223)
+assert.equal(new Set(removed).size,223)
+const titles=Array.from(run('catalogue.map(w=>w.en)'))
+for(const name of removed)assert(!titles.includes(name),name)
+for(const name of keep)assert.equal(titles.filter(t=>t===name).length,1,name)
+assert.equal(require('node:crypto').createHash('sha256').update(titles.join('\n')).digest('hex'),'4d338496a3c99e5ddc7f658ff1cc0c1694801515392d86034d73a487cbad3ea3')
+assert.equal(words.filter(w=>w.books.length).length,480)
+assert.equal(new Set(words.map(w=>w.ru)).size,1291)
+assert.equal(run('new Set(PaintIndex.filter(Boolean)).size'),159)
+assert.equal(run('words.filter(w=>preferredArt(w)).length'),1385)
+assert.equal(run('new Set(words.map(w=>w.story||w.scene)).size'),1385)
+assert.equal(run('new Set([...BookIndex.flat(),...PaintIndex,...Lab.painted].filter(Boolean)).size'),1291)
 assert(run('BookIndex.length===37&&BookIndex.every(sheet=>sheet.length===36)'))
-assert.equal(run('words.filter(w=>w.symbol).length'),930)
+assert.equal(run('words.filter(w=>w.symbol).length'),729)
 assert.equal(run("words.filter(w=>w.cue==='скинхед').length"),0)
-for(const name of run('PaintIndex'))assert.equal(words.filter(w=>w.en===name).length,1,name)
+for(const name of run('PaintIndex.filter(Boolean)'))assert.equal(words.filter(w=>w.en===name).length,1,name)
 for(const k of run('Object.keys(Memory)'))assert(words.some(w=>w.en===k),k)
 const clean=()=>run("db={v:1,auto:false,known:[],picked:[],session:null,cards:{},log:[]};syncWords();clearFilters();save();modal.close();home()")
 clean()
@@ -220,9 +224,7 @@ run(`for(const w of words){
   }else if(w.plate>=0&&!illustration(w).includes('art/story'))throw Error('Picture missing: '+w.en)
   const hint=illustration(w,true)
   if(/<b|<h3|<svg|class="visual"/.test(hint))throw Error('Hint contains answer layer: '+w.en)
-  if(w.en==='a hundred'){
-   if(hint.split('<span>').length!==101||!html.includes('10 × 10'))throw Error('incorrect hundred')
-  }else if(w.tile>=0&&fresh<0){
+  if(w.tile>=0&&fresh<0){
    const sheet=Math.floor(w.tile/36),slot=w.tile%36
    if(BookIndex[sheet][slot]!==w.en||!hint.includes('art/book'+sheet+'.webp')||
       !hint.includes(cropPosition('book'+sheet,slot,6)))throw Error('Wrong tile: '+w.en)
@@ -245,11 +247,11 @@ for(let i=0;i<37;i++){
  images.add(require('node:crypto').createHash('sha256').update(bytes).digest('hex'))
 }
 assert.equal(images.size,37)
-assert(run('words.every(w=>[w.i>=1500&&!!w.artFile,w.plate>=0,w.tile>=0,Lab.painted.includes(w.en)].filter(Boolean).length===1)'))
+assert(run('words.every(w=>[w.i>=1291&&!!w.artFile,w.plate>=0,w.tile>=0,Lab.painted.includes(w.en)].filter(Boolean).length===1)'))
 assert(run('words.filter(w=>w.example).every(w=>w.example.toLowerCase().includes(w.en.toLowerCase())&&w.translation)'))
 assert(run('words.filter(w=>w.example).length>=352'))
 assert(run('words.filter(w=>/^\\d+$/.test(w.ru)).every(w=>precisionCue(w))'))
-assert(run('words.find(w=>w.en==="IT").tile!==words.find(w=>w.en==="it").tile'))
+assert(run('!words.some(w=>w.en==="IT")&&words.some(w=>w.en==="it")'))
 run('feedback.lake={paint:false}')
 assert(run('illustration(words.find(w=>w.en==="lake")).includes("<svg")'))
 run('delete feedback.lake')
@@ -259,7 +261,7 @@ for(const [a,b] of [['scared','afraid'],['aeroplane','plane'],['begin','start'],
  assert.equal(new Set(options).size,4)
  assert(!options.includes(other))
 }
-console.log('PASS all 1,500 saved IDs, unique assignments, hidden labels, synonym exclusions, atlas files and offline list')
+console.log('PASS all 1,385 catalogue IDs, unique assignments, hidden labels, synonym exclusions, atlas files and offline list')
 for(const count of [5,10,15,25,50,75,100]){
  clean();click('choose');click('size:'+count);click('screen');click('skip');click('add');click('add')
  const draft=run('JSON.parse(localStorage.getItem(key))')
@@ -277,12 +279,12 @@ for(const count of [5,10,15,25,50,75,100]){
 }
 console.log('PASS selection through UI, saved draft, skip, reload and resume at all sizes')
 clean();run('paste()')
-nodes['#list'].value='1. IT, it, march, March, mug, Magpie, mug, Good morning!'
+nodes['#list'].value='1. hello, it, march, March, mug, Magpie, mug, Good morning!'
 click('parse');nodes['#ru0'].value='сорока';nodes['#tip0'].value='Птица украла четыре блестящие ложки.'
 nodes['#match button'].onclick()
-assert.equal(run('db.picked.map(i=>words[i].en).join("|")'),'IT|it|march|March|mug|Magpie|good morning')
-assert(run('valid(db)&&db.custom.length===1&&words[1608].custom'))
-assert(run('picture(words[1608]).includes("блестящие")'))
+assert.equal(run('db.picked.map(i=>words[i].en).join("|")'),'hello|it|march|March|mug|Magpie|good morning')
+assert(run('valid(db)&&db.custom.length===1&&words[1385].custom'))
+assert(run('picture(words[1385]).includes("блестящие")'))
 click('pickedSpell');assert.equal(run('db.dictation.ids.length'),7)
 function typeNext(right=true){
  const w=run('words[db.dictation.ids[db.dictation.index]]')
@@ -297,13 +299,13 @@ assert.equal(run('db.writing.length'),7)
 assert(run('valid(db)&&spellErrors.length===1'))
 click('retrySpell');typeNext();click('spellNext')
 assert(run('valid(db)&&db.writing.length===8&&db.writing.at(-1).ok'))
-click('pickedListHome');click('picked');assert(run('valid(db)&&db.session.ids.includes(1608)'))
+click('pickedListHome');click('picked');assert(run('valid(db)&&db.session.ids.includes(1385)'))
 click('pause');click('home')
 const custom=run('JSON.stringify(db)')
 assert(!run('valid({...db,custom:[]})'))
 clean()
 ctx.clone=custom;run('db=JSON.parse(clone);syncWords()')
-assert(run('valid(db)&&words[1608].ru==="сорока"'))
+assert(run('valid(db)&&words[1385].ru==="сорока"'))
 clean();run('paste()');nodes['#list'].value=words.slice(0,101).map(x=>x.en).join('\n');click('parse')
 assert(nodes['#match'].innerHTML.includes('до 100'))
 run('spellStart(words.slice(0,100).map(w=>w.i))')
@@ -340,19 +342,19 @@ for(let start=0;start<fullList.length;start+=100){
  assert.deepEqual(Array.from(run('db.picked')),block.map((w,i)=>start+i))
  assert(run('db.picked.every(i=>preferredArt(words[i]))'))
 }
-console.log('PASS all 1,608 built-in words and phrases via homework import')
+console.log('PASS all 1,385 built-in words and phrases via homework import')
 clean()
-run('begin([words.findIndex(w=>w.en==="sixteen")])')
-assert(nodes['#reveal'].innerHTML.includes('class="mark">4 × 4<'))
+run('begin([words.findIndex(w=>w.en==="twice")])')
+assert(nodes['#reveal'].innerHTML.includes('class="mark">× 2<'))
 click('next');assert(run('db.session.queue[0].gap'));click('gap');click('help')
-assert(nodes['#reveal'].innerHTML.includes('art/book12.webp'))
+assert(nodes['#reveal'].innerHTML.includes('art/book26.webp'))
 assert(!nodes['#reveal'].innerHTML.includes('class="mark"'))
 click('reveal');click('no')
 assert(run('db.session.events.at(-1).hint&&!db.session.events.at(-1).ok'))
-console.log('PASS hint for number cards hides digits and cannot earn independent credit')
+console.log('PASS hint for twice hides digits and cannot earn independent credit')
 
-const priorities=["December","January","Japan","a hundred","adventure","afternoon","armchair","aunt","bath","beautiful","begin","believe","best friend","birthday","body","bone","bottle","brain","brave","breakfast","butterfly","cage","canteen","capital","cave","celebrate","chair","chicken","classmate","clever","climb","coffee shop","colourful","computer game","countryside","cream","cucumber","cupboard","daddy","desert","difficult","directions","dirty","dove","dry","duck","eleven","eraser","everyone","excited","expensive","fair","family tree","field","flower","fog","food","forget","free","friend","frog","funfair","gate","gloves","golden","greengrocer","hair","hairbrush","hall","ham","hamster","hare","healthy","hen","high","holiday","jug","juice","key","kite","laugh","lazy","learn","leg","lesson","lettuce","loaf","low","lunchtime","magician","make a snowman","map","market","meat","mirror","month","mosquito","mother","need","new","nice","noisy","noodles","nurse","nuts","oil","old","onion","orange colour","palace","paw","peacock","pencil","pepper","person","pineapple","playroom","polite","pork","postcard","postman","purple","queen","rain","rainbow","rainy","rhino","rice","rich","road","roof","rope","rug","safe","saucepan","school trip","school uniform","school year","science","scissors","seahorse","seaside","sentence","seven","sheep","sheet","ship","shopping list","shovel","silver","sky","so","soft","someone","special","squirrel","story","strawberry","suitcase","sunglasses","swan","swim","swimsuit","swing","table","team","test","thin","thirsty","thumb","thunder","today","toilet","tooth","toothbrush","toothpaste","toy","train set","tray","triangle","trip","trousers","trunk","turtle","twice","ugly","umbrella","understand","village","waiter","wardrobe","washing machine","watch","watermelon","wet","whale","white","window","woman","wonderful","word","work","world","worm","year","young","zoo"]
-assert.equal(priorities.length,207)
+const priorities=["December", "January", "adventure", "afternoon", "armchair", "aunt", "bath", "beautiful", "begin", "believe", "birthday", "body", "bone", "bottle", "brain", "brave", "breakfast", "butterfly", "cage", "canteen", "capital", "cave", "celebrate", "chair", "chicken", "classmate", "clever", "climb", "coffee shop", "colourful", "computer game", "countryside", "cream", "cucumber", "cupboard", "daddy", "desert", "difficult", "directions", "dirty", "dove", "dry", "duck", "eraser", "everyone", "excited", "expensive", "fair", "family tree", "field", "flower", "fog", "food", "forget", "free", "friend", "frog", "funfair", "gate", "golden", "greengrocer", "hair", "hairbrush", "hall", "ham", "hamster", "hare", "healthy", "hen", "high", "holiday", "jug", "juice", "key", "kite", "laugh", "lazy", "learn", "leg", "lesson", "lettuce", "loaf", "low", "lunchtime", "magician", "map", "market", "meat", "mirror", "month", "mosquito", "mother", "need", "new", "nice", "noisy", "noodles", "nurse", "nuts", "oil", "old", "onion", "palace", "paw", "peacock", "pencil", "pepper", "person", "pineapple", "playroom", "polite", "pork", "postcard", "postman", "purple", "queen", "rain", "rainbow", "rainy", "rhino", "rice", "rich", "road", "roof", "rope", "rug", "safe", "saucepan", "science", "scissors", "seahorse", "seaside", "sentence", "sheep", "sheet", "ship", "shopping list", "shovel", "silver", "sky", "so", "soft", "someone", "special", "squirrel", "story", "strawberry", "suitcase", "sunglasses", "swan", "swim", "swimsuit", "swing", "table", "team", "test", "thin", "thirsty", "thumb", "thunder", "today", "toilet", "tooth", "toothbrush", "toothpaste", "toy", "train set", "tray", "triangle", "trip", "trousers", "trunk", "turtle", "twice", "ugly", "umbrella", "understand", "village", "waiter", "wardrobe", "washing machine", "watch", "watermelon", "wet", "whale", "white", "window", "woman", "wonderful", "word", "work", "world", "worm", "year", "young", "zoo"]
+assert.equal(priorities.length,196)
 for(const name of priorities){
  const word=run('words.find(w=>w.en==='+JSON.stringify(name)+')')
  assert(word&&word.cue&&word.story,name)
@@ -436,8 +438,7 @@ const topics={
   "family",
   "parents",
   "family tree",
-  "brother",
-  "best friend"
+  "brother"
  ],
  "Праздники и подарки": [
   "birthday",
@@ -454,18 +455,11 @@ const topics={
   "chicken",
   "fruit",
   "shopping list",
-  "how much is it",
   "money",
   "price"
  ],
  "Обычный день и домашние дела": [
-  "get up",
-  "have breakfast",
-  "go to school",
-  "do homework",
-  "clean your room",
-  "wash the dishes",
-  "go to bed"
+  "get up"
  ],
  "Игры, животные и увлечения": [
   "toy",
@@ -474,19 +468,14 @@ const topics={
   "cat",
   "rabbit",
   "draw",
-  "ride a bike",
-  "play the piano",
-  "play football"
+  "ride a bike"
  ],
  "Школа и друзья": [
   "school",
   "friend",
   "classmate",
-  "school uniform",
   "English",
   "maths",
-  "PE",
-  "IT",
   "break",
   "lesson"
  ],
@@ -507,7 +496,6 @@ const topics={
   "station",
   "airport",
   "go camping",
-  "school trip",
   "return ticket"
  ],
  "Погода и времена года": [
@@ -521,17 +509,7 @@ const topics={
   "April",
   "October"
  ],
- "Страны и столицы": [
-  "Russia",
-  "Moscow",
-  "the UK",
-  "London",
-  "the USA",
-  "Washington DC",
-  "Big Ben",
-  "the Kremlin",
-  "Red Square"
- ],
+ "Страны и столицы": [],
  "Сказки и фольклор": [
   "fairy tale",
   "story",
@@ -551,8 +529,8 @@ console.log('PASS school reference lists')
 // separate from each other and from the automatically chosen new words.
 clean()
 assert(nodes['#root'].innerHTML.includes('Начать урок'))
-assert.equal(run('course.length'),1608)
-assert.equal(run('new Set(course.map(w=>w.i)).size'),1608)
+assert.equal(run('course.length'),1385)
+assert.equal(run('new Set(course.map(w=>w.i)).size'),1385)
 assert.equal(run('planToday().ids.length'),10)
 run('db.picked=[0];db.draft={size:10,ids:[16]};db.known=[98];save();home()')
 const initialDaily=Array.from(run('planToday().ids'))
@@ -584,7 +562,7 @@ assert(run('db.log[0].events.filter(e=>e.id==='+replacement+'&&e.d!==2).length==
 assert(run('!db.cards['+firstNew+']&&db.known.length===2&&db.picked[0]===0&&db.draft.ids[0]===16'))
 assert.equal(run('planToday().kind'),'done')
 click('daily');assert(!run('db.session'))
-click('stats');assert(nodes['#root'].innerHTML.includes('Осталось открыть · 1596'))
+click('stats');assert(nodes['#root'].innerHTML.includes('Осталось открыть · 1373'))
 click('home');click('settings');nodes['#minutes'].onchange({target:{value:'30'}});click('close')
 assert(run('db.minutes===30&&valid(db)&&!valid({...db,minutes:0})'))
 // Cross a local midnight, with the old lesson still in storage.
@@ -618,7 +596,7 @@ for(const total of [1,2,5,6,10,15,25])for(const keep of [0,1,2,4,5,6,total-1]){
 clean()
 run('db.known=course.slice(1).map(w=>w.i);save();home()')
 click('daily');click('known')
-assert(run("!db.session&&db.known.length===1608&&!db.log.length&&planToday().reason==='covered'&&valid(db)"))
+assert(run("!db.session&&db.known.length===1385&&!db.log.length&&planToday().reason==='covered'&&valid(db)"))
 console.log('PASS end of course, including the last known word')
 
 const ordered=run('course')
@@ -718,7 +696,7 @@ console.log('PASS first answers before corrections, incomplete days, slow respon
    doBlock(db,t)
   }
  }
- assert.equal(introduced.size,1608)
+ assert.equal(introduced.size,1385)
  assert.deepEqual([...steps],[10,15,25,50,75,100])
  assert(Object.values(db.cards).every(c=>c.step>=3))
  ctx.courseData=db
@@ -726,20 +704,20 @@ console.log('PASS first answers before corrections, incomplete days, slow respon
  assert(run('JSON.stringify(courseData)===JSON.stringify(decodeLocal(encodeLocal(courseData)))'))
  assert(run('encodeLocal(courseData).length<JSON.stringify(courseData).length*.65'))
 }
-console.log('PASS full 1,608-card route, all six growth levels, delayed reviews and lossless local history')
+console.log('PASS full 1,385-card route, all six growth levels, delayed reviews and lossless local history')
 
-// App-level checks. Base 'words' above is intentionally frozen at 1500.
+// App-level checks. Base 'words' above is intentionally frozen at 1291.
 clean()
 {
  const entries=run('catalogue'),modules=run('Edition.modules'),byName=en=>entries.find(w=>w.en===en)
  const position=new Map(ordered.map((w,i)=>[w.i,i]))
  assert.equal(new Set(entries.map(w=>w.ru)).size,entries.length)
  assert.equal(new Set(entries.map(w=>w.en)).size,entries.length)
- assert.equal(entries.filter(w=>w.books.length).length,729)
- assert.equal(entries.filter(w=>w.en.includes(' ')).length,239)
- assert.equal(entries.filter(w=>w.example).length,674)
+ assert.equal(entries.filter(w=>w.books.length).length,639)
+ assert.equal(entries.filter(w=>w.en.includes(' ')).length,129)
+ assert.equal(entries.filter(w=>w.example).length,528)
  for(const w of entries){
-  if(w.i>=1500||w.en.includes(' '))assert(w.example&&w.translation,w.en)
+  if(w.i>=1291||w.en.includes(' '))assert(w.example&&w.translation,w.en)
   if(w.baseId!==undefined)assert(position.get(w.baseId)<position.get(w.i),w.en)
  }
  const ids=new Set()
@@ -750,8 +728,8 @@ clean()
    assert(entries[id].books.includes(tag),entries[id].en+' '+tag)
   }
  }
- assert.equal(modules.reduce((n,[,,group])=>n+group.length,0),588)
- assert.equal(ids.size,546)
+ assert.equal(modules.reduce((n,[,,group])=>n+group.length,0),537)
+ assert.equal(ids.size,495)
  for(const en of ['minus','equals','calendar','throat','soldier','cereal','yoghurt'])assert(byName(en))
  const tiles=new Set()
  for(const w of entries.filter(w=>w.artFile)){
@@ -759,8 +737,8 @@ clean()
   assert(cached.includes(path)&&w.artSlot<w.artSize**2)
   tiles.add(w.artFile+':'+w.artSlot)
  }
- assert.equal(tiles.size,230)
- assert.equal(Object.keys(run('Edition.batch53')).length,100)
+ assert.equal(tiles.size,213)
+ assert.equal(Object.keys(run('Edition.batch53')).length,98)
  for(const [name,base] of Object.entries(run('Edition.derived52'))){
   const w=byName(name),b=byName(base),p=profile()
   assert.equal(w.baseId,b.i)
@@ -778,8 +756,8 @@ clean()
   assert.deepEqual(pick(),[w.i])
  }
  assert(cached.includes('edition.js'))
- for(const name of ['bowl','piece','slice','glass','cup','bottle','pair']){
-  const w=byName(name),phrase=byName('a '+name+' of')
+ for(const [name,target] of [['case','pencil case'],['pool','swimming pool'],['wake','wake up']]){
+  const w=byName(name),phrase=byName(target)
   assert.equal(phrase.baseId,w.i)
   assert(!M.alternatives(w.i,[w.i,phrase.i],entries).includes(phrase.i))
   const p=profile()
@@ -793,22 +771,24 @@ clean()
   nodes['#q'].oninput({target:{value}})
   return Array.from(run('filtered.map(w=>w.en)'))
  }
- assert.deepEqual(search('Bowl'),['bowl','a bowl of'])
+ assert.deepEqual(search('Bowl'),['bowl'])
  assert.equal(search('МИСКА')[0],'bowl')
  assert.equal(search('БОУЛинг')[0],'bowl')
  assert.equal(search('Yogurt')[0],'yoghurt')
  assert.equal(search('March')[0],'March')
- assert.equal(search('IT')[0],'IT')
+ assert.equal(search('IT')[0],'it')
  assert.equal(search('it')[0],'it')
- click('detail:1500')
- assert(nodes.dialog.innerHTML.includes('БОУЛинг')&&nodes.dialog.innerHTML.includes('detail:1162'))
- click('detail:1162')
- assert(nodes.dialog.innerHTML.includes('detail:1500')&&nodes.dialog.innerHTML.includes('Миска хлопьев.')&&!nodes.dialog.innerHTML.includes('soup'))
+ click('detail:'+byName('bowl').i)
+ assert(nodes.dialog.innerHTML.includes('БОУЛинг'))
+ click('detail:'+byName('case').i)
+ assert(nodes.dialog.innerHTML.includes('detail:'+byName('pencil case').i))
+ click('detail:'+byName('pencil case').i)
+ assert(nodes.dialog.innerHTML.includes('detail:'+byName('case').i)&&nodes.dialog.innerHTML.includes('Открой пенал.'))
  click('close')
  run('paste()')
- nodes['#list'].value='Bowl, a bowl of, piece, slice, yogurt, yoghurt, fine, thanks, UK'
+ nodes['#list'].value='Bowl, pencil case, piece, slice, yogurt, yoghurt, fine, thanks'
  click('parse');nodes['#match button'].onclick()
- assert.equal(run("db.picked.map(i=>words[i].en).join('|')"),'bowl|a bowl of|piece|slice|yoghurt|fine, thanks|the UK')
+ assert.equal(run("db.picked.map(i=>words[i].en).join('|')"),'bowl|pencil case|piece|slice|yoghurt|fine, thanks')
  const type=(en,input,ok)=>{
   run('spellStart(['+byName(en).i+'])')
   nodes['#entry'].value=input;nodes['#typing'].hidden=false
@@ -817,24 +797,24 @@ clean()
   click('spellNext')
  }
  type('bowl','Bowl',true)
- type('a bowl of','bowl',false)
+ type('pencil case','case',false)
  assert(nodes['#result'].innerHTML.includes('фраза целиком'))
- type('a bowl of','a   bowl of',true)
+ type('pencil case','pencil   case',true)
  type('bowl','a bowl of',false)
  type('read','reed',false)
  type('yoghurt','yogurt',true)
  type('fine, thanks','fine thanks',true)
- type('it','IT',false)
+ type('it','IT',true)
  type('March','march',false)
  const utterances=[]
  ctx.SpeechSynthesisUtterance=class{constructor(t){this.text=t}}
  ctx.speechSynthesis={cancel(){},getVoices:()=>[{lang:'en-GB',localService:true}],speak:u=>utterances.push(u)}
  run('for(const w of catalogue){speak(w.i);if(w.example)speak(w.i,false,w.example)}')
- assert.equal(utterances.length,entries.length+674)
+ assert.equal(utterances.length,entries.length+528)
  assert(utterances.every(u=>u.text.trim()&&u.lang==='en-GB'&&u.voice.localService&&u.rate===.85))
- for(const t of ['bowl','a bowl of','A bowl of cereal.','reed','cloze','I T','P E','the U S A','it'])assert(utterances.some(u=>u.text===t),t)
+ for(const t of ['bowl','pencil case','This is my bowl.','reed','cloze','it'])assert(utterances.some(u=>u.text===t),t)
  const echoed=entries.filter(w=>w.echo)
- assert.equal(echoed.length,86)
+ assert.equal(echoed.length,84)
  for(const w of echoed){
   assert(run('picture(words['+w.i+'])').includes('data-a="echo:'+w.i+'"'))
   assert(!run('illustration(words['+w.i+'],true)').includes('echo:'))
@@ -843,14 +823,14 @@ clean()
   assert.equal(utterances.length,prev+1,w.en)
   assert.equal(utterances.at(-1).text,run('speechText(words['+w.i+'].echo)'))
  }
- console.log('PASS 5.3',echoed.length,'spoken memory cues')
+ console.log('PASS 5.4',echoed.length,'spoken memory cues')
  delete ctx.speechSynthesis;delete ctx.SpeechSynthesisUtterance
- console.log('PASS reference coverage, 230 drawings, standalone and phrase targets, dictation and 2282 speech requests')
+ console.log('PASS reference coverage, 213 drawings, standalone and phrase targets, dictation and 1913 speech requests')
 }
 // Simulate the same child opening the app at each scheduled checkpoint.
 clean()
 {
- const ids=[1500,1162,1501,1157,1502,1158]
+ const ids=['case','pencil case','pool','swimming pool','wake','wake up'].map(en=>titles.indexOf(en))
  run('db.picked='+JSON.stringify(ids)+';save();dictionary()')
  click('picked')
  function complete(){
@@ -872,50 +852,30 @@ clean()
   ctx.shift=run('Math.min(...Object.values(db.cards).map(c=>c.due))-day()')
   run(`for(const c of Object.values(db.cards)){c.due-=shift;c.start-=shift;for(const t of c.tracks)t.due-=shift}
        for(const l of db.log){l.day-=shift;for(const e of l.events)e.day-=shift}save();home()`)
-  assert.equal(run('day()-db.cards[1500].start'),d)
+  assert.equal(run('day()-db.cards[1339].start'),d)
   click('daily');assert(run('db.session.review&&db.session.queue.length===12&&db.session.queue[0].d===0'))
   complete()
   assert(run('Object.values(db.cards).every(c=>c.due===day()+'+(next-d)+')'))
   assert.equal(run('firstRecall('+d+').filter(e=>e.ok).length'),ids.length)
   click('stats');assert(nodes['#root'].innerHTML.includes('6 из 6 · 100%'))
  }
- assert(run('db.cards[1500].step===3&&db.cards[1162].step===3&&valid(db)'))
+ assert(run('db.cards[1339].step===3&&db.cards[623].step===3&&valid(db)'))
  console.log('PASS headword and phrase lessons, D1 D3 D7 daily review, two directions and saved statistics')
 }
 clean()
 {
- // An existing personal 'bowl' remains the child's card. Never assign its
- // previous answers to the new, similarly named entry at 1500.
- const old={v:1,auto:false,known:[1501],picked:[1500,98],log:[],cards:{},
-  custom:[{en:'bowl',ru:'миска',tip:'Моя миска'},{en:'owl',ru:'сова'}],
-  writing:[{day:1500,id:1500,ok:true}],dictation:{ids:[1500,1501],index:1,missed:[1500]},
-  draft:{size:5,ids:[1501],pool:[98,1501]}}
- const s=M.begin([98,1500,1501])
- while(s.queue.length)M.act(s,true,1500,false,1500)
- M.finish(old,s,1500)
- old.session=M.begin([1500,1501,98],true,old.cards,1501)
- M.act(old.session,true,1500,false,1501)
- old.session.queue[0].options=[1500,98,1501]
- old.log[0].remaining=[1501];old.log[0].added=[1500]
- for(let j=1;j<20;j++)old.log.push(structuredClone(old.log[0]))
- ctx.oldData=old
- for(const value of ['JSON.stringify(oldData)','encodeLocal(oldData)']){
-  run('db=decodeLocal('+value+');syncWords()')
-  assert(run('valid(db)&&db.catalogueSize===1608&&words[1608].custom&&words[1608].story==="Моя миска"'))
-  assert(run('!db.cards[1500]&&db.cards[1608].start===1500&&db.cards[98].due===1501'))
-  assert(run('db.log[0].remaining[0]===1609&&db.log[19].added[0]===1608&&db.log[1].events.some(e=>e.id===1608&&e.ms===1500)'))
-  assert(run('db.picked.join()==="1608,98"&&db.known[0]===1609&&db.writing[0].id===1608&&db.writing[0].day===1500'))
-  assert(run('db.draft.pool[1]===1609&&db.draft.ids[0]===1609&&db.dictation.missed[0]===1608'))
-  assert(run('db.session.active.every(a=>a.includes(1608)&&a.includes(1609))&&db.session.queue[0].options.join()==="1608,98,1609"'))
-  assert(run('db.session.tries[db.session.events[0].id+":0"]===1&&db.session.hits[db.session.events[0].id+":0"]===1'))
-  assert(run('!ambiguous(words[1500])&&JSON.stringify(decodeLocal(encodeLocal(db)))===JSON.stringify(db)'))
+ const backup=run('JSON.stringify(db)')
+ for(const catalogueSize of [undefined,1500,1608,2000]){
+  ctx.badBackup=JSON.stringify({...JSON.parse(backup),catalogueSize})
+  assert.throws(()=>run('decodeLocal(badBackup)'),/catalogue size/)
  }
- assert.throws(()=>run('decodeLocal(JSON.stringify({...oldData,picked:[1502]}))'))
- assert.throws(()=>run('decodeLocal(JSON.stringify({...oldData,catalogueSize:2000}))'))
- console.log('PASS private word migration, compressed and plain backups, drafts, dictation and paused review')
+ run("db.custom=[{en:'magpie',ru:'сорока'}];syncWords();db.picked=[catalogue.length];save()")
+ assert(run("valid(db)&&words[1385].custom&&decodeLocal(encodeLocal(db)).picked[0]===1385"))
+ assert(run("JSON.stringify(decodeLocal(encodeLocal(db)))===JSON.stringify(db)"))
+ console.log('PASS 5.4 catalogue reset, older backup rejection and personal word roundtrip')
 }
 
-// The walkthrough never changes an existing lesson, including a paused one.
+// The walkthrough// The walkthrough never changes an existing lesson, including a paused one.
 {
  clean()
  click('stats')
@@ -1014,22 +974,22 @@ console.log('PASS course-only growth excludes private cards, retention includes 
  click('route:3');click('browse')
  assert.equal(run('filtered.length'),10)
  click('removeFilter:4')
- assert.equal(run('filtered.length'),1608)
+ assert.equal(run('filtered.length'),1385)
  assert.equal(run('topicNames().length'),31)
  run("pool=[10,138,16];pos=0;chosen=[];size=3;screening()")
  click('add')
  assert.equal(run('pool[pos]'),16)
  clean()
- run('begin([0,1399,16])')
- assert.equal(run('db.session.group.join()'),'0,16,1399')
- assert.equal(run('db.session.ids.join()'),'0,1399,16')
+ run('begin([0,1230,16])')
+ assert.equal(run('db.session.group.join()'),'0,16,1230')
+ assert.equal(run('db.session.ids.join()'),'0,1230,16')
  click('pause');click('home');click('book')
  const snapshot=run('JSON.stringify(db.session)')
  click('journey');click('route:0');click('tourStart')
  assert.equal(run('JSON.stringify(db.session)'),snapshot)
  click('close');clean()
  run(`{
-  const s=Model.begin([0,16,483])
+  const s=Model.begin([0,16,475])
   while(s.queue.length){
    const q=s.queue[0]
    Model.act(s,true,100,q.pass===3&&q.d===1&&q.id===16)

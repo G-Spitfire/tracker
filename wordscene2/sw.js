@@ -1,4 +1,4 @@
-const cacheName='wordscene2-5.3'
+const cacheName='wordscene2-5.4'
 const files=['./','index.html','font-400.woff','font-700.woff','OFL.txt','journey.js','lab.js','scenes.webp','memory.js','art/storyfox.webp','art/cues.png',...Array.from({length:10},(_,i)=>'art/story'+i+'.webp'),'model.js','style.css','edition.js','app.js',...[...'ABCDEFGHIJKL'].map(key=>'art/lesson'+key+'.webp'),'school.txt','words.json','illustrations.js','fox.svg','hills.svg','icon.png','small.png','app.webmanifest','ATTRIBUTION.md',
  ...Array.from({length:37},(_,i)=>'art/book'+i+'.webp')
 ]
