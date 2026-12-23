@@ -306,3 +306,22 @@ test('empty goal filter offers an immediate reset',()=>{
  assert.equal(a.forecastGrade([g(5),g(5)]),null);assert.equal(a.forecastGrade([g(5),g(5),g(4),g(5),g(4)]),5);assert.equal(a.forecastGrade([g(4),g(4),g(3),g(4),g(3)]),4);
  const c=setup();c.kids[0].subjects=[{name:'Математика',grades:marks.map(x=>({...x,date:'2026-11-19'}))}];assert.equal(vm.runInContext('weightedAverage(kids[0].subjects[0].grades).toFixed(2)',c),'4.45');assert.equal(vm.runInContext('forecastGrade(kids[0].subjects[0].grades)',c),4);assert.match(vm.runInContext('home()',c),/Средний балл<\/span>.*?4,45/s);
  });
+
+test('goal filter excludes subjects with an official grade in selected quarter',()=>{
+ const c=setup({recentGradeNoticeIds:()=>new Set()});
+ vm.runInContext(functionSource('grades','lessonGradeButtons'),c);
+ c.state.gradesView='grades';c.state.goalsOnly=true;
+ const grades=[3,3,3,3].map(value=>({value,date:'2026-11-19'}));
+ c.kids[0].subjects=[
+   {name:'Физика',grades,finalGrades:{2:{value:3,date:'2026-12-22'}}},
+   {name:'Геометрия',grades,finalGrades:{1:{value:3,date:'2026-10-23'}}}
+ ];
+ const html=vm.runInContext('grades()',c);
+ assert.doesNotMatch(html,/Физика/);
+ assert.match(html,/Геометрия/);
+ assert.equal((html.match(/class="mark goal-mark"/g)||[]).length,2);
+ c.state.goalsOnly=false;
+ const regular=vm.runInContext('grades()',c);
+ assert.match(regular,/Физика.*?Итоговая оценка за 2 четверть: 3/s);
+ assert.doesNotMatch(regular,/class="mark goal-mark"/);
+});
