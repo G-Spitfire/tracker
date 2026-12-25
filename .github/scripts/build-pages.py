@@ -34,7 +34,7 @@ def build(output: Path) -> None:
         if not (ROOT / src).is_file() or (ROOT / src).is_symlink():
             raise SystemExit(f'Not a regular source file: {src}')
         mapping[dest] = src
-    required = RITM_ENTRY_FILES | {'index.html', 'ritm/app.js', 'ritm/styles.css', 'moya-kapa/index.html', 'school-simple/index.html', 'wordscene2/index.html', 'календарь/index.html', 'orbita-english/index.html', 'orbita-english/sw.js', 'orbita-english/manifest.webmanifest'}
+    required = RITM_ENTRY_FILES | {'index.html', 'ritm/app.js', 'ritm/styles.css', 'moya-kapa/index.html', 'school-simple/index.html', 'wordscene2/index.html', 'календарь/index.html', 'orbita-english/index.html', 'orbita-english/sw.js', 'orbita-english/drills.js', 'orbita-english/manifest.webmanifest'}
     missing = required - {p.as_posix() for p in mapping}
     if missing:
         raise SystemExit(f'Missing published paths: {sorted(missing)}')
