@@ -125,5 +125,15 @@
   199:['Впиши нужную глагольную форму в пропуск. Учитывай время, смысл и тип предложения; не повторяй уже напечатанные слова.','Примени нужное грамматическое правило по контексту каждого задания.']
  };
  function instructionFor(key,items,kind){const rule=instructions[key];if(!rule)return 'Выполни всю серию. Ответы проверим вместе в конце.';const allBlank=items.length>0&&items.every(isBlank)&&items.every(t=>!t.options),allChoice=items.length>0&&items.every(t=>Array.isArray(t.options));if(allBlank){if(kind==='fluency-v1'&&key===152)return 'Впиши притяжательное местоимение для владельца из подсказки. Название предмета уже дано.';if(kind==='fluency-v1'&&key===167)return 'Впиши недостающее слово в вопросе о количестве. Учитывай, считаются ли предметы поштучно.';return rule[0];}if(allChoice)return 'Выбери правильный вариант в каждой строке. '+rule[1];return rule[1]+' Если в строке есть пропуск, впиши только недостающую часть.';}
- return {isBlank,asFill,bankFor,series,timer,timedGroups,instructionFor};
+ const UNKNOWN='Не знаю';
+ const isUnknown=a=>a===UNKNOWN;
+ const scoreAnswer=(a,accepted,strict,match)=>!isUnknown(a)&&match(a,accepted,strict);
+ function lessonSkills(rows){const byKey=new Map();for(const r of rows){const key=r.keys?.[r.step];if(!Number.isInteger(key))continue;const x=byKey.get(key)||{key,correct:0,count:0,rate:0};x.count++;if(r.ok)x.correct++;x.rate=Math.round(x.correct/x.count*100);byKey.set(key,x)}return [...byKey.values()]}
+ function weakSkills(rows){return lessonSkills(rows).filter(x=>x.correct/x.count<.8).sort((a,b)=>a.correct/a.count-b.correct/b.count)}
+ function reviewDays(m){return m.rank===4?30:m.rank===3?7:1}
+ function skillStatus(m){if(!m.list?.length)return{label:'Не начат',next:'Начни с тренировки или открой памятку.'};if(m.rank===4)return{label:'Закреплён',next:'Навык закреплён. Повтори его через 30 дней.'};if(m.rank===3)return{label:'Освоен',next:'Навык освоен. Следующее повторение через 7 дней.'};const rate=m.independentRate;if(rate==null)return{label:'С памяткой',next:'Попробуй выполнить серию самостоятельно, без памятки.'};if(rate>=80)return{label:'Нужна повторная проверка',next:'Хороший результат! Повтори навык в другой день без памятки.'};return{label:'Нужно повторить',next:'Разбери ошибки и попробуй другую серию.'}}
+ const needsPractice=m=>m.due||m.independentRate!=null&&m.independentRate<80;
+ function communicationIndex(g,mode,list=[],bank=[]){const base=Math.max(0,Math.min(3,Number(g)-2||0));if(mode!=='auto')return base;const atBase=list.filter(r=>bank[base]?.tasks.some(t=>t.variant===r.variant)),last=atBase.at(-1),group=last?.groupId?atBase.filter(r=>r.groupId===last.groupId):[];if(!group.length||group.some(r=>r.assisted)||group.filter(r=>r.ok).length/group.length<.8)return base;for(let i=base+1;i<bank.length;i++){const seen=list.some(r=>bank[i].tasks.some(t=>t.variant===r.variant));if(!seen)return i}return base}
+ function taskCountLabel(n){const k=n%100,d=n%10;return n+' '+(k>=11&&k<=14?'заданий':d===1?'задание':d>=2&&d<=4?'задания':'заданий')}
+ return {isBlank,asFill,bankFor,series,timer,timedGroups,instructionFor,UNKNOWN,isUnknown,scoreAnswer,lessonSkills,weakSkills,reviewDays,skillStatus,needsPractice,communicationIndex,taskCountLabel};
 });
