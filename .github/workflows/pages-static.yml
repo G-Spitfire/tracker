@@ -22,12 +22,13 @@ jobs:
           node-version: '24'
       - name: Assemble existing public paths
         run: python3 .github/scripts/build-pages.py _site
-      - name: Check all five application packages
+      - name: Check all application packages
         run: |
           cd _site
           node ritm/tests/smoke.cjs
           node --test moya-kapa/tests/*.test.mjs school-simple/tests/analytics.test.cjs school-simple/tests/regression.test.cjs school-simple/tests/tetris.test.cjs календарь/tests/offline-cache.test.cjs
           (cd wordscene2 && node test.cjs)
+          node --test orbita-english/tests/*.test.cjs
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
