@@ -1,8 +1,8 @@
 /* App-specific cache. Never read or remove caches of the other tracker apps. */
-const CACHE='orbita-english-shell-v6';
+const CACHE='orbita-english-shell-v7';
 const root=new URL('./',self.location.href);
 const shell=new URL('index.html',root).href;
-const files=['index.html','drills.js','drills.js?v=1.5','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].map(p=>new URL(p,root).href);
+const files=['index.html','drills.js','drills.js?v=1.6','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'].map(p=>new URL(p,root).href);
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('orbita-english-shell-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{

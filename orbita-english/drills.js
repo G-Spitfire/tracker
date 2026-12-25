@@ -72,6 +72,18 @@
  function formatResults(records){const groups=new Map();for(const r of records){if(!r.groupId)continue;const g=groups.get(r.groupId)||[];g.push(r);groups.set(r.groupId,g)}const byPhase=new Map();for(const g of groups.values()){if(g.some(x=>x.assisted))continue;const stage=g[0].stage;if(!['recognition','production','transfer'].includes(stage))continue;byPhase.set(stage,{phase:stage,correct:g.filter(x=>x.ok).length,count:g.length})}return ['recognition','production','transfer'].map(x=>byPhase.get(x)).filter(Boolean)}
  function nextPhase(skill,list){const choice=choiceSeries(skill),groups=new Map();for(const r of list){if(!r.groupId)continue;const g=groups.get(r.groupId)||[];g.push(r);groups.set(r.groupId,g)}const g=[...groups.values()].at(-1);if(!g)return choice?'recognition':'production';const stage=g[0].stage,good=!g.some(r=>r.assisted)&&g.filter(r=>r.ok).length/g.length>=.8;if(stage==='recognition')return good?'production':'recognition';if(stage==='production')return good?'transfer':choice?'recognition':'production';return 'production';}
  const phaseLabel=phase=>({recognition:'Понимание',production:'Самостоятельная практика',transfer:'Применение'}[phase]||'Практика');
+ // Shuffle only the chosen grammar tasks, not the bank or its IDs. Keep saved
+ // sessions stable, and reject short recurring answer patterns (ABAB, AABB, ABCABC).
+ function mixGroup(group,taskFor,rand=Math.random){
+  const source=group.tasks;
+  if(source.length<2||source.some(t=>t.key>=200))return group;
+  const answers=new Map(source.map(t=>[t,String(taskFor(t)?.correct??'').trim().toLowerCase()]));
+  const cyclic=items=>{const a=items.map(t=>answers.get(t));return new Set(a).size>1&&[2,3,4].some(p=>a.length>=2*p&&a.every((x,i)=>x===a[i%p]))};
+  const valid=items=>items.some((x,i)=>x!==source[i])&&!cyclic(items);
+  for(let n=0;n<32;n++){const mixed=source.slice();for(let i=mixed.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[mixed[i],mixed[j]]=[mixed[j],mixed[i]]}if(valid(mixed))return {...group,tasks:mixed,order:'mixed-v1'}}
+  for(let i=0;i<source.length-1;i++)for(let j=i+1;j<source.length;j++){const mixed=source.slice();[mixed[i],mixed[j]]=[mixed[j],mixed[i]];if(valid(mixed))return {...group,tasks:mixed,order:'mixed-v1'}}
+  return {...group,tasks:source.slice(),order:'mixed-v1'};
+ }
  function timer(now){let start=null,total=0;return{resume(){if(start===null)start=now()},pause(){if(start!==null){total+=Math.max(0,now()-start);start=null}return total},value(){return total+(start===null?0:Math.max(0,now()-start))}}}
  function timedGroups(records){let groups=new Map();for(const r of records){if(!r.groupId||r.bank!==5)continue;const a=groups.get(r.groupId)||[];a.push(r);groups.set(r.groupId,a)}return [...groups.values()].map(g=>{const meta=g.find(x=>Number.isFinite(x.seriesActiveMs)&&x.seriesActiveMs>0),correct=g.filter(x=>x.ok).length;return meta&&meta.seriesCount===g.length&&!g.some(x=>x.assisted)?{day:g[0].day,count:g.length,correct,ms:meta.seriesActiveMs,cpm:correct*60000/meta.seriesActiveMs,device:meta.seriesDevice||'unknown',layout:meta.seriesLayout||'original-v1'}:null}).filter(Boolean);}
  // Instructions explain the operation, never display the answer variants.
@@ -151,5 +163,5 @@
  const needsPractice=m=>m.due||m.independentRate!=null&&m.independentRate<80;
  function communicationIndex(g,mode,list=[],bank=[]){const base=Math.max(0,Math.min(3,Number(g)-2||0));if(mode!=='auto')return base;const atBase=list.filter(r=>bank[base]?.tasks.some(t=>t.variant===r.variant)),last=atBase.at(-1),group=last?.groupId?atBase.filter(r=>r.groupId===last.groupId):[];if(!group.length||group.some(r=>r.assisted)||group.filter(r=>r.ok).length/group.length<.8)return base;for(let i=base+1;i<bank.length;i++){const seen=list.some(r=>bank[i].tasks.some(t=>t.variant===r.variant));if(!seen)return i}return base}
  function taskCountLabel(n){const k=n%100,d=n%10;return n+' '+(k>=11&&k<=14?'заданий':d===1?'задание':d>=2&&d<=4?'задания':'заданий')}
- return {isBlank,asFill,asChoice,choiceSeries,nextPhase,formatResults,phaseLabel,bankFor,series,timer,timedGroups,instructionFor,UNKNOWN,isUnknown,scoreAnswer,lessonSkills,weakSkills,reviewDays,skillStatus,needsPractice,communicationIndex,taskCountLabel};
+ return {isBlank,asFill,asChoice,choiceSeries,nextPhase,formatResults,phaseLabel,bankFor,series,mixGroup,timer,timedGroups,instructionFor,UNKNOWN,isUnknown,scoreAnswer,lessonSkills,weakSkills,reviewDays,skillStatus,needsPractice,communicationIndex,taskCountLabel};
 });
