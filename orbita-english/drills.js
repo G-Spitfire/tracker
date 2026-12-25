@@ -56,6 +56,22 @@
   const base=(skill.banks[4]||[]).flatMap(b=>b.tasks).filter(isBlank),seen=new Set();return base.map(asFill).filter(t=>{if(seen.has(t.signature))return false;seen.add(t.signature);return true}).map((t,i)=>({...t,bank:5,variant:i,taskId:`DRILL-${skill.key}-${i}`}));
  }
  function series(skill,records,pool){if(pool.length<8)return null;const length=pool.length>=16?16:8,all=records.filter(r=>r.bank===5),used=new Map();all.forEach((r,i)=>used.set(r.variant,i));const tasks=pool.map(t=>({t,seen:used.get(t.variant)??-1})).sort((a,b)=>a.seen-b.seen||a.t.variant-b.t.variant).slice(0,length).map(({t})=>({key:t.key,variant:t.variant,bank:5}));return{title:skill.title.replace(/ · \d класс$/,'')+' · Автоматизм',stage:'production',kind:'fluency-v1',tasks};}
+ // Keep recognition, retrieval and application distinct without changing bank IDs.
+ function asChoice(raw){
+  if(!raw?.options)return raw;
+  const t=isBlank(raw)?{...asFill(raw),options:[...raw.options]}:{...raw,options:[...raw.options]};
+  if(t.key===151)t.ask=t.ask.replace(' Если артикль не нужен, напиши «-».','');
+  if(t.key===154||t.key===171){const hint=questionHint[t.correct.toLowerCase()];if(hint&&!t.ask.includes('(вопрос:'))t.ask+=' (вопрос: '+hint+')';}
+  if([178,181,193,199].includes(t.key)){
+   if(/Привычка|Действие происходит сейчас|Законченное действие в прошлом/.test(t.ask))t.ask=t.ask.replace(/^(Привычка|Действие происходит сейчас|Законченное действие в прошлом)\.\s*/,'');
+  }
+  if(t.options.some(o=>/\bnot\b/.test(o))&&t.key>=176&&[176,178,179,180,181,191,193,199].includes(t.key)&&!(/Отрицание|Утверждение/.test(t.ask)))t.ask+=/\bnot\b/.test(t.correct)?' (Отрицание)':' (Утверждение)';
+  t.signature=sig(t);return t;
+ }
+ function choiceSeries(skill){if(!skill?.auto||skill.key>=200)return null;const tasks=(skill.banks[4]?.[0]?.tasks||[]).filter(t=>Array.isArray(t.options)&&t.options.length>=2).map(t=>({key:t.key,variant:t.variant,bank:t.bank,format:'choice-v1'}));return tasks.length>=5?{title:skill.title.replace(/ · \d класс$/,'')+' · Понимание',stage:'recognition',kind:'recognition-v1',tasks}:null}
+ function formatResults(records){const groups=new Map();for(const r of records){if(!r.groupId)continue;const g=groups.get(r.groupId)||[];g.push(r);groups.set(r.groupId,g)}const byPhase=new Map();for(const g of groups.values()){if(g.some(x=>x.assisted))continue;const stage=g[0].stage;if(!['recognition','production','transfer'].includes(stage))continue;byPhase.set(stage,{phase:stage,correct:g.filter(x=>x.ok).length,count:g.length})}return ['recognition','production','transfer'].map(x=>byPhase.get(x)).filter(Boolean)}
+ function nextPhase(skill,list){const choice=choiceSeries(skill),groups=new Map();for(const r of list){if(!r.groupId)continue;const g=groups.get(r.groupId)||[];g.push(r);groups.set(r.groupId,g)}const g=[...groups.values()].at(-1);if(!g)return choice?'recognition':'production';const stage=g[0].stage,good=!g.some(r=>r.assisted)&&g.filter(r=>r.ok).length/g.length>=.8;if(stage==='recognition')return good?'production':'recognition';if(stage==='production')return good?'transfer':choice?'recognition':'production';return 'production';}
+ const phaseLabel=phase=>({recognition:'Понимание',production:'Самостоятельная практика',transfer:'Применение'}[phase]||'Практика');
  function timer(now){let start=null,total=0;return{resume(){if(start===null)start=now()},pause(){if(start!==null){total+=Math.max(0,now()-start);start=null}return total},value(){return total+(start===null?0:Math.max(0,now()-start))}}}
  function timedGroups(records){let groups=new Map();for(const r of records){if(!r.groupId||r.bank!==5)continue;const a=groups.get(r.groupId)||[];a.push(r);groups.set(r.groupId,a)}return [...groups.values()].map(g=>{const meta=g.find(x=>Number.isFinite(x.seriesActiveMs)&&x.seriesActiveMs>0),correct=g.filter(x=>x.ok).length;return meta&&meta.seriesCount===g.length&&!g.some(x=>x.assisted)?{day:g[0].day,count:g.length,correct,ms:meta.seriesActiveMs,cpm:correct*60000/meta.seriesActiveMs,device:meta.seriesDevice||'unknown',layout:meta.seriesLayout||'original-v1'}:null}).filter(Boolean);}
  // Instructions explain the operation, never display the answer variants.
@@ -124,7 +140,7 @@
   198:['Впиши производное слово из подсказки. Учитывай, нужно обозначить образ действия или отрицательный признак.','Образуй наречие либо слово с отрицательным значением по подсказке.'],
   199:['Впиши нужную глагольную форму в пропуск. Учитывай время, смысл и тип предложения; не повторяй уже напечатанные слова.','Примени нужное грамматическое правило по контексту каждого задания.']
  };
- function instructionFor(key,items,kind){const rule=instructions[key];if(!rule)return 'Выполни всю серию. Ответы проверим вместе в конце.';const allBlank=items.length>0&&items.every(isBlank)&&items.every(t=>!t.options),allChoice=items.length>0&&items.every(t=>Array.isArray(t.options));if(allBlank){if(kind==='fluency-v1'&&key===152)return 'Впиши притяжательное местоимение для владельца из подсказки. Название предмета уже дано.';if(kind==='fluency-v1'&&key===167)return 'Впиши недостающее слово в вопросе о количестве. Учитывай, считаются ли предметы поштучно.';return rule[0];}if(allChoice)return 'Выбери правильный вариант в каждой строке. '+rule[1];return rule[1]+' Если в строке есть пропуск, впиши только недостающую часть.';}
+ function instructionFor(key,items,kind){if(kind==='recognition-v1')return 'Выбери правильный вариант в каждой строке. Обрати внимание на смысл и грамматику предложения.';const rule=instructions[key];if(!rule)return 'Выполни всю серию. Ответы проверим вместе в конце.';const allBlank=items.length>0&&items.every(isBlank)&&items.every(t=>!t.options),allChoice=items.length>0&&items.every(t=>Array.isArray(t.options));if(allBlank){if(kind==='fluency-v1'&&key===152)return 'Впиши притяжательное местоимение для владельца из подсказки. Название предмета уже дано.';if(kind==='fluency-v1'&&key===167)return 'Впиши недостающее слово в вопросе о количестве. Учитывай, считаются ли предметы поштучно.';return rule[0];}if(allChoice)return 'Выбери правильный вариант в каждой строке. '+rule[1];return rule[1]+' Если в строке есть пропуск, впиши только недостающую часть.';}
  const UNKNOWN='Не знаю';
  const isUnknown=a=>a===UNKNOWN;
  const scoreAnswer=(a,accepted,strict,match)=>!isUnknown(a)&&match(a,accepted,strict);
@@ -135,5 +151,5 @@
  const needsPractice=m=>m.due||m.independentRate!=null&&m.independentRate<80;
  function communicationIndex(g,mode,list=[],bank=[]){const base=Math.max(0,Math.min(3,Number(g)-2||0));if(mode!=='auto')return base;const atBase=list.filter(r=>bank[base]?.tasks.some(t=>t.variant===r.variant)),last=atBase.at(-1),group=last?.groupId?atBase.filter(r=>r.groupId===last.groupId):[];if(!group.length||group.some(r=>r.assisted)||group.filter(r=>r.ok).length/group.length<.8)return base;for(let i=base+1;i<bank.length;i++){const seen=list.some(r=>bank[i].tasks.some(t=>t.variant===r.variant));if(!seen)return i}return base}
  function taskCountLabel(n){const k=n%100,d=n%10;return n+' '+(k>=11&&k<=14?'заданий':d===1?'задание':d>=2&&d<=4?'задания':'заданий')}
- return {isBlank,asFill,bankFor,series,timer,timedGroups,instructionFor,UNKNOWN,isUnknown,scoreAnswer,lessonSkills,weakSkills,reviewDays,skillStatus,needsPractice,communicationIndex,taskCountLabel};
+ return {isBlank,asFill,asChoice,choiceSeries,nextPhase,formatResults,phaseLabel,bankFor,series,timer,timedGroups,instructionFor,UNKNOWN,isUnknown,scoreAnswer,lessonSkills,weakSkills,reviewDays,skillStatus,needsPractice,communicationIndex,taskCountLabel};
 });
