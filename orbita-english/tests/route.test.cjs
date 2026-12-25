@@ -29,7 +29,7 @@ test('home prioritizes useful actions; diagnostic skip, targeted training and op
  assert.match(home,/Пройти диагностику/);assert.match(home,/диагностик/i);assert.match(home,/taskCountLabel/);
  assert.doesNotMatch(home,/Все темы|Навыков начато|Точность/);
  assert.match(html,/data-unknown/);assert.match(html,/A\.scoreAnswer\(/);assert.match(html,/id="practiceWeak"/);assert.match(html,/A\.weakSkills/);
- assert.match(html,/Подробная история/);assert.match(html,/Награды/);
+ assert.doesNotMatch(html.slice(html.indexOf('function renderProgress()'),html.indexOf('function download()')),/Подробная история|Награды/);
 });
 test('weak skills are immediately actionable and communication practice stays in selected grade',()=>{
  assert.equal(A.needsPractice({due:false,rank:1,independentRate:25}),true);
