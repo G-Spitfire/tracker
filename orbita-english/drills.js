@@ -402,5 +402,41 @@
  const needsPractice=m=>m.due||m.independentRate!=null&&m.independentRate<80;
  function communicationIndex(g,mode,list=[],bank=[]){const base=Math.max(0,Math.min(3,Number(g)-2||0));if(mode!=='auto')return base;const atBase=list.filter(r=>bank[base]?.tasks.some(t=>t.variant===r.variant)),last=atBase.at(-1),group=last?.groupId?atBase.filter(r=>r.groupId===last.groupId):[];if(!group.length||group.some(r=>r.assisted)||group.filter(r=>r.ok).length/group.length<.8)return base;for(let i=base+1;i<bank.length;i++){const seen=list.some(r=>bank[i].tasks.some(t=>t.variant===r.variant));if(!seen)return i}return base}
  function taskCountLabel(n){const k=n%100,d=n%10;return n+' '+(k>=11&&k<=14?'заданий':d===1?'задание':d>=2&&d<=4?'задания':'заданий')}
- return {CONVERSATION_OFFSET,conversationBank,conversationDrills,isBlank,asFill,asChoice,choiceSeries,nextPhase,formatResults,phaseLabel,bankFor,series,mixGroup,timer,timedGroups,instructionFor,UNKNOWN,isUnknown,scoreAnswer,lessonSkills,weakSkills,reviewDays,skillStatus,needsPractice,communicationIndex,taskCountLabel};
+ // Distinguish the requested response, independent of how a series was selected.
+ function answerSpec(t){
+  const ask=String(t?.ask||''),correct=String(t?.correct||'');
+  if(t?.options)return{kind:'choice',label:'Выбери вариант',placeholder:''};
+  if(ask.includes('___'))return{kind:'gap',label:'Только пропуск',placeholder:'Впиши пропущенное слово или форму'};
+  if(/кратк|коротк/i.test(ask))return{kind:'short',label:'Краткий ответ',placeholder:'Напиши краткий ответ'};
+  if(/^\d+(?:[.,]\d+)?$/.test(correct.trim()))return{kind:'digits',label:'Цифрами',placeholder:'Ответ цифрами'};
+  if(/словосочетани/i.test(ask))return{kind:'phrase',label:'Словосочетание целиком',placeholder:'Напиши словосочетание'};
+  if(/[.!?]$/.test(correct.trim())||/составь предложени|целое предложени|полн(?:ым|ое) предложени|законченное утверждение|собери предложени|спроси|попроси/i.test(ask))return{kind:'sentence',label:'Целое предложение',placeholder:'Напиши всё предложение'};
+  return{kind:'word',label:'Слово или выражение',placeholder:'Ответ на английском'};
+ }
+ const answerTokens=s=>String(s||'').trim().match(/\S+/g)||[];
+ function answerDiff(given,expected,strict=false){
+  const a=answerTokens(given),b=answerTokens(expected),key=x=>strict?x:x.toLowerCase().replace(/[’‘]/g,"'").replace(/^[.,!?;:]+|[.,!?;:]+$/g,'');
+  if(a.length>300||b.length>300)return{given:a.map(text=>({text,changed:true})),expected:b.map(text=>({text,changed:true}))};
+  const m=a.length,n=b.length,table=Array.from({length:m+1},()=>new Uint16Array(n+1));
+  for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)table[i][j]=key(a[i])===key(b[j])?table[i+1][j+1]+1:Math.max(table[i+1][j],table[i][j+1]);
+  const left=a.map(text=>({text,changed:true})),right=b.map(text=>({text,changed:true}));
+  for(let i=0,j=0;i<m&&j<n;){if(key(a[i])===key(b[j])){left[i].changed=false;right[j].changed=false;i++;j++}else if(table[i+1][j]>=table[i][j+1])i++;else j++;}
+  return{given:left,expected:right};
+ }
+ function partialSentence(t,value){const spec=answerSpec(t),a=answerTokens(value),b=answerTokens(t.correct);return spec.kind==='sentence'&&a.length>0&&a.length<=2&&a.length<b.length&&!isUnknown(value);}
+ function feedbackReason(why){const s=String(why||'').trim();return /^(Правильный вариант|Правильная форма|Навык)\s*:/i.test(s)?'':s;}
+ // The daily route must keep moving through the selected grade. A weak skill
+ // stays eligible for review, but cannot monopolize the next automatic lesson.
+ function selectTraining(skills,statsFor,recentKeys=new Set(),repeatOnly=false){
+  const rows=skills.map((skill,index)=>({skill,index,stats:statsFor(skill)})),recent=x=>recentKeys.has(x.skill.key),oldest=(a,b)=>Number(recent(a))-Number(recent(b))||(a.stats.last?.time||0)-(b.stats.last?.time||0)||a.index-b.index;
+  const reviewOrder=(a,b)=>Number(recent(a))-Number(recent(b))||Number(!!b.stats.due)-Number(!!a.stats.due)||(a.stats.last?.time||0)-(b.stats.last?.time||0)||a.index-b.index;
+  if(repeatOnly)return rows.filter(x=>needsPractice(x.stats)).sort(reviewOrder).slice(0,3).map(x=>x.skill);
+  const notRecent=rows.filter(x=>!recent(x)),pool=notRecent.length>=Math.min(3,rows.length)?notRecent:rows;
+  const fresh=pool.filter(x=>!x.stats.list.length).sort((a,b)=>Number(recent(a))-Number(recent(b))||a.index-b.index),review=pool.filter(x=>x.stats.list.length&&needsPractice(x.stats)).sort(reviewOrder),advance=pool.filter(x=>x.skill.key<200&&!fresh.includes(x)&&!review.includes(x)&&x.stats.rank<3&&['recognition','production'].includes(x.stats.last?.stage)).sort(oldest),other=pool.filter(x=>!fresh.includes(x)&&!review.includes(x)&&!advance.includes(x)).sort(oldest);
+  const picked=[];function take(list,max){let n=0;for(const x of list){if(picked.length>=3||n>=max)break;if(!picked.includes(x)){picked.push(x);n++}}}
+  if(fresh.length){if(review.length)take(review,1);else take(advance,1);take(fresh,2);take(review,3);take(advance,3);take(fresh,3);take(other,3);}
+  else{take(review,3);take(advance,3);take(other,3);}
+  return picked.map(x=>x.skill);
+ }
+ return {selectTraining,answerSpec,answerDiff,partialSentence,feedbackReason,CONVERSATION_OFFSET,conversationBank,conversationDrills,isBlank,asFill,asChoice,choiceSeries,nextPhase,formatResults,phaseLabel,bankFor,series,mixGroup,timer,timedGroups,instructionFor,UNKNOWN,isUnknown,scoreAnswer,lessonSkills,weakSkills,reviewDays,skillStatus,needsPractice,communicationIndex,taskCountLabel};
 });
