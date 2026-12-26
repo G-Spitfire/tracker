@@ -1,11 +1,11 @@
-const CACHE_NAME = "school-shell-v1.34.07-final-goals";
+const CACHE_NAME = "school-shell-v1.34.08-closed-profile";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=1.34.07",
-  "./themes.css?v=1.34.07",
-  "./analytics.js?v=1.34.07",
-  "./tetris.js?v=1.34.07",
+  "./styles.css?v=1.34.08",
+  "./themes.css?v=1.34.08",
+  "./analytics.js?v=1.34.08",
+  "./tetris.js?v=1.34.08",
   "./manifest.webmanifest",
   "./version.json",
   "./icon.svg",

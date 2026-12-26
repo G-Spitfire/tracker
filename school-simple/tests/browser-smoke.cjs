@@ -72,6 +72,26 @@ const assert = require('node:assert/strict');
   await page.locator('#profile').click();
   await page.locator('[data-action="tab"][data-value="grades"]').click();
   await page.getByText('Русский язык',{exact:true}).first().waitFor();
+  // A closed child profile must never expose diary content, even with cached data.
+  const closed=await browser.newPage({viewport:{width:375,height:667},serviceWorkers:'block'});
+  closed.on('pageerror', e=>errors.push(e.message));
+  await closed.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','1');localStorage.setItem('school-parent-access-v1','0');localStorage.setItem('school-active-child','0');});
+  await closed.route('**/school-sync-client.js',route=>route.fulfill({contentType:'application/javascript',body:`window.__reads=0;window.__syncs=0;window.SchoolSync={readCached:async()=>{window.__reads++;return null},sync:async()=>{window.__syncs++;return {source:'network',data:{schemaVersion:1,children:{polina:{marks:[]},matvey:{marks:[{subject:'Скрытый предмет',value:5,date:'2026-11-19'}]}}}}}};`}));
+  await closed.route('**/version.json*',route=>route.fulfill({contentType:'application/json',body:require('node:fs').readFileSync(require('node:path').join(__dirname,'../version.json'),'utf8')}));
+  await closed.goto('http://127.0.0.1:8765/school-simple/index.html');
+  await closed.getByText('Доступ закрыт',{exact:true}).waitFor({timeout:3000});
+  assert.equal(await closed.getByText('Обновление базы отключено',{exact:true}).isVisible(),true);
+  assert.equal(await closed.locator('#main img[src="./brand-mark.svg"]').isVisible(),true);
+  assert.equal(await closed.locator('#nav').isVisible(),false);
+  assert.equal(await closed.locator('.head').isVisible(),false);
+  assert.equal(await closed.locator('.stats-grid').count(),0);
+  await closed.evaluate(async()=>{await loadDiarySnapshot();refreshDiaryIfDue();state.tab='grades';render()});
+  assert.equal(await closed.getByText('Доступ закрыт',{exact:true}).isVisible(),true);
+  assert.deepEqual(await closed.evaluate(()=>[window.__reads,window.__syncs]),[0,0]);
+  assert.equal(await closed.evaluate(()=>tetrisAccess()),null);
+  await closed.locator('[data-action="profile-logout"]').click();
+  await closed.locator('.access-screen').waitFor();
+  await closed.close();
   assert.deepEqual(errors,[],'No uncaught browser exceptions');
   console.log('School browser smoke: navigation, grades, homework, child switching passed');
   } finally {

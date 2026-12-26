@@ -325,3 +325,28 @@ test('goal filter excludes subjects with an official grade in selected quarter',
  assert.match(regular,/Физика.*?Итоговая оценка за 2 четверть: 3/s);
  assert.doesNotMatch(regular,/class="mark goal-mark"/);
 });
+
+test('Matvey child profile stops at closed screen before diary rendering and synchronization', async()=>{
+ const head={style:{}},nav={style:{}},main={dataset:{},innerHTML:''};
+ const c=vm.createContext({
+  parentAccess:false,authorizedChild:'1',state:{child:1,tab:'home',theme:'light',palette:'classic'},main,nav,
+  document:{querySelector:s=>s==='.head'?head:null,documentElement:{dataset:{}},body:{classList:{toggle(){}}}},
+  syncInProgress:false,
+  motionSelection:()=>{throw new Error('Diary rendering must not start for closed profile')}
+ });
+ const access=source.slice(source.indexOf('const hasProfileAccess='),source.indexOf('const pinHashes='));
+ const render=source.slice(source.indexOf('function render({preserveScroll=false}'),source.indexOf('const APP_VERSION='));
+ const sync=source.slice(source.indexOf('async function loadDiarySnapshot('),source.indexOf('\nloadDiarySnapshot();'));
+ vm.runInContext(access+'\n'+render+'\n'+sync,c);
+ vm.runInContext('render()',c);
+ assert.match(main.innerHTML,/Доступ закрыт/);
+ assert.match(main.innerHTML,/Обновление базы отключено/);
+ assert.match(main.innerHTML,/brand-mark\.svg/);
+ assert.equal(head.style.display,'none');
+ assert.equal(nav.style.display,'none');
+ await vm.runInContext('loadDiarySnapshot()',c);
+ assert.equal(vm.runInContext('syncInProgress',c),false);
+ assert.equal(vm.runInContext('closedProfile()',c),true);
+ assert.equal(vm.runInContext("authorizedChild='0';state.child=0;closedProfile()",c),false);
+ assert.equal(vm.runInContext("parentAccess=true;state.child=1;closedProfile()",c),false);
+});
