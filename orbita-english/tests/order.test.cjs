@@ -21,6 +21,6 @@ test('communication order remains unchanged; only new sessions randomized and ti
  const group={title:'Listening',tasks:[{key:203,variant:0,bank:3},{key:203,variant:1,bank:3}]};
  assert.equal(A.mixGroup(group,()=>{throw Error('must not inspect listening')},rng(1)),group);
  assert.match(html,/keys\.map\(k=>A\.mixGroup\(groupFor\(k,mode,gr\),taskFor\)\)/);
- assert.match(html,/seriesLayout=b\.order==='mixed-v1'\?'compact-v3-mixed-order':'compact-v2'/);
+ assert.match(html,/seriesLayout=t\.variant>=1000\?'compact-v4-conversation'/);assert.match(html,/b\.order==='mixed-v1'\?'compact-v3-mixed-order':'compact-v2'/);
  assert.match(html,/run=session\(\)/);
 });
