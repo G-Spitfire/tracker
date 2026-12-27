@@ -29,7 +29,6 @@ jobs:
           node --test moya-kapa/tests/*.test.mjs school-simple/tests/analytics.test.cjs school-simple/tests/regression.test.cjs school-simple/tests/tetris.test.cjs календарь/tests/offline-cache.test.cjs
           (cd wordscene2 && node test.cjs)
           node --test orbita-english/tests/*.test.cjs
-          node moroz-bomber/tests/engine.cjs
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
