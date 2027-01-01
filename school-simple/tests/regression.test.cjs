@@ -228,7 +228,7 @@ test('weekly chart: five days, lesson-time order, remarks, quarter bounds and em
 });
 
 test('KPI selection: six unique slots, independent profiles and reset',()=>{const c=setup();const run=x=>vm.runInContext(x,c);assert.equal(run('selectedKpis().length'),6);run("saveKpis(['good','tests','forecast5','weak','weekstar','vacation'])");assert.equal(run('selectedKpis()[0]'),'good');c.state.child=1;assert.equal(run('selectedKpis()[0]'),'average');c.state.child=0;run("saveKpis(['good','good','tests','weak','weekstar','vacation'])");assert.equal(run('selectedKpis()[0]'),'average');run('saveKpis(defaultKpis())');assert.equal(run('selectedKpis().join(",")'),'average,trend,star,alert,flame,homework')});
-test('vacation countdown follows quarter boundaries',()=>{const c=setup();assert.equal(vm.runInContext("vacationInfo('2026-10-23').value",c),'1');assert.equal(vm.runInContext("vacationInfo('2026-10-24').value",c),'Каникулы!');assert.equal(vm.runInContext("vacationInfo('2026-11-01').value",c),'61');});
+test('vacation countdown follows quarter boundaries',()=>{const c=setup();assert.equal(vm.runInContext("vacationInfo('2026-10-23').value",c),'1');assert.equal(vm.runInContext("vacationInfo('2026-10-24').value",c),'8');assert.equal(vm.runInContext("vacationInfo('2026-11-01').value",c),'61');});
 
 test('weighted achievement charge',()=>{const c=setup();const run=x=>vm.runInContext(x,c);assert.equal(run('achievementCharge([{value:5,type:"Контрольная работа"},{value:3,type:"Тест"},{value:4}])'),67);assert.equal(run('achievementCharge([{value:2}])'),0);assert.equal(run('achievementCharge([{value:5}])'),100);});
 
@@ -326,27 +326,25 @@ test('goal filter excludes subjects with an official grade in selected quarter',
  assert.doesNotMatch(regular,/class="mark goal-mark"/);
 });
 
-test('Matvey child profile stops at closed screen before diary rendering and synchronization', async()=>{
- const head={style:{}},nav={style:{}},main={dataset:{},innerHTML:''};
- const c=vm.createContext({
-  parentAccess:false,authorizedChild:'1',state:{child:1,tab:'home',theme:'light',palette:'classic'},main,nav,
-  document:{querySelector:s=>s==='.head'?head:null,documentElement:{dataset:{}},body:{classList:{toggle(){}}}},
-  syncInProgress:false,
-  motionSelection:()=>{throw new Error('Diary rendering must not start for closed profile')}
- });
+test('Matvey child profile retains ordinary authorization and diary sync', ()=>{
+ const c=vm.createContext({parentAccess:false,authorizedChild:'1'});
  const access=source.slice(source.indexOf('const hasProfileAccess='),source.indexOf('const pinHashes='));
- const render=source.slice(source.indexOf('function render({preserveScroll=false}'),source.indexOf('const APP_VERSION='));
- const sync=source.slice(source.indexOf('async function loadDiarySnapshot('),source.indexOf('\nloadDiarySnapshot();'));
- vm.runInContext(access+'\n'+render+'\n'+sync,c);
- vm.runInContext('render()',c);
- assert.match(main.innerHTML,/Доступ закрыт/);
- assert.match(main.innerHTML,/Обновление базы отключено/);
- assert.match(main.innerHTML,/brand-mark\.svg/);
- assert.equal(head.style.display,'none');
- assert.equal(nav.style.display,'none');
- await vm.runInContext('loadDiarySnapshot()',c);
- assert.equal(vm.runInContext('syncInProgress',c),false);
- assert.equal(vm.runInContext('closedProfile()',c),true);
- assert.equal(vm.runInContext("authorizedChild='0';state.child=0;closedProfile()",c),false);
- assert.equal(vm.runInContext("parentAccess=true;state.child=1;closedProfile()",c),false);
+ vm.runInContext(access,c);
+ assert.equal(vm.runInContext('hasProfileAccess()',c),true);
+ assert.equal(vm.runInContext("authorizedChild='0';hasProfileAccess()",c),true);
+ assert.equal(vm.runInContext("authorizedChild='';hasProfileAccess()",c),false);
+ assert.equal(vm.runInContext("parentAccess=true;hasProfileAccess()",c),true);
+ assert.doesNotMatch(source,/closedProfile|Доступ закрыт|Обновление базы отключено/);
+});
+test('winter vacation counts days until third quarter, not until vacation',()=>{
+ const quarters=JSON.parse(source.match(/const SCHOOL_QUARTERS=(\[.*?\]);/)[1].replace(/(start|end):/g,'"$1":').replace(/'/g,'"'));
+ const c=setup({TODAY:new Date(2027,0,1,12),SCHOOL_QUARTERS:quarters});
+ const run=x=>vm.runInContext(x,c);
+ assert.equal(run("vacationInfo('2027-01-01').title"),'До начала четверти');
+ assert.equal(run("vacationInfo('2027-01-01').value"),'10');
+ assert.equal(run("vacationInfo('2027-01-10').value"),'1');
+ assert.equal(run("vacationInfo('2027-01-11').title"),'До каникул');
+ assert.equal(run("vacationInfo('2027-01-11').value"),'75');
+ run("saveKpis(['average','trend','vacation','alert','flame','homework'])");
+ assert.match(run('home()'),/До начала четверти<\/span>.*?<strong class="stat-value">10<\/strong>/s);
 });

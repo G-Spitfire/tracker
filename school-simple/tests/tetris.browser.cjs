@@ -40,11 +40,13 @@ async function check(browserType,name,origin){
       await p.reload();await p.locator('.charge-value').waitFor();assert.equal(await p.evaluate(()=>parentAccess&&state.child===1),true);
       await p.locator('#profile').click();await p.locator('.parent-role-label').waitFor();assert.equal(await child(0).count(),1);assert.equal(await child(1).count(),1);
       await p.locator('[data-action=profile-logout]').click();
-      await child(1).click();await pin('3741');await p.getByText('Доступ закрыт',{exact:true}).waitFor();
+      await child(1).click();await pin('3741');await p.locator('.charge-value').waitFor();
       assert.equal(await p.evaluate(()=>state.child),1);
-      assert.equal(await p.locator('#nav').isVisible(),false);
-      assert.equal(await p.evaluate(()=>tetrisAccess()),null);
-      await p.reload();await p.getByText('Доступ закрыт',{exact:true}).waitFor();
+      assert.equal(await p.locator('#nav').isVisible(),true);
+      await p.reload();await p.locator('.charge-value').waitFor();
+      assert.equal(await p.evaluate(()=>state.child),1);
+      await p.locator('#profile').click();await p.locator('.own-profile .role-matvey').waitFor();
+      assert.equal(await child(0).count(),0);
       await p.locator('[data-action=profile-logout]').click();
       await child(1).waitFor();await p.reload();await child(1).waitFor();
       assert.equal(await p.evaluate(()=>hasProfileAccess()),false);
