@@ -13,6 +13,8 @@ async function check(label,condition,details=''){console.log((condition?'PASS':'
   for(const width of sizes){
    const context=await browser.newContext({viewport:{width,height:width===320?568:width===375?667:844},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
    const page=await context.newPage(),errors=[];
+   // Keep grade fixtures in the second quarter even when CI runs during holidays.
+   await page.clock.setFixedTime(new Date('2026-11-19T12:00:00Z'));
  await page.addInitScript(()=>{localStorage.setItem('school-profile-access-v1','0');localStorage.setItem('school-parent-access-v1','1')});
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/school-sync-client.js',route=>route.fulfill({contentType:'application/javascript',body:'window.SchoolSync={readCached:async()=>({data:'+JSON.stringify(diary)+'}),sync:async()=>({source:"network",data:'+JSON.stringify(diary)+'})};'}));
